@@ -1,4 +1,4 @@
-# openstack-neutron-operator-kog — LLM doc index (pinned: 0.2.0)
+# openstack-neutron-operator-kog — LLM doc index (pinned: 0.2.1)
 # One line per file; regenerate the pin on release. The chart version is
 # CompositionDefinition.spec.chart.version and equals Chart.yaml version/appVersion — one tag
 # covers the chart and these docs.
@@ -8,7 +8,7 @@ docs/usage.md: install (chart or Composition), supply clouds.yaml, apply Neutron
 docs/configuration.md: the whole values surface — per-resource restdefinitions toggles and the authBridge block
 docs/api.md: the CompositionDefinition CRD, the generated Composition CR, and the eight Neutron CRDs (Kinds, group, envelope spec/status, verbs)
 docs/examples.md: index of the runnable examples under examples/
-docs/release.md: how a release ships — a SemVer tag drives helm lint/package/push to GHCR
+docs/release.md: how a release ships — a SemVer tag drives the shared release-oci: stamp, push to GHCR, index in the blueprints channel
 docs/log.md: curated history
 docs/quickstart.md: end-to-end walkthrough — install, apply CRs, see them in Horizon (with screenshots)
 examples/neutron-operator/README.md: install the operator as a Composition then create sample Neutron resources

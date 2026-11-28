@@ -29,7 +29,7 @@ token exchange so the generated controller can speak plain HTTP.
 | [configuration.md](configuration.md) | The whole values surface — per-resource toggles and the auth-bridge block |
 | [api.md](api.md) | The CompositionDefinition CRD and the generated Neutron CRDs (Kinds, groups, verbs) |
 | [examples.md](examples.md) | Index of the runnable examples under [`examples/`](../examples) |
-| [release.md](release.md) | How a release ships — one SemVer tag drives the chart to GHCR |
+| [release.md](release.md) | How a release ships — one SemVer tag drives the chart to GHCR and to the helm index |
 | [log.md](log.md) | Curated history of notable changes |
 | [quickstart.md](quickstart.md) | End-to-end walkthrough: install, apply CRs, see them in Horizon |
 | [llms.txt](llms.txt) | One-line-per-file index for LLM consumption |

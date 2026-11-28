@@ -27,11 +27,12 @@ metadata:
 spec:
   chart:
     url: oci://ghcr.io/krateo-blueprints/charts/openstack-neutron-operator-kog
-    version: "0.2.0"
+    version: "0.2.1"
 ```
 
-In the repository `spec.chart.version` is the `CHART_VERSION` placeholder. The `release-tag` workflow
-stamps it from the git tag and attaches the stamped file to the GitHub release; apply that one.
+In the repository `spec.chart.version` is the `CHART_VERSION` placeholder. The release workflow
+stamps it from the git tag and ships the stamped file inside the chart package; apply that one
+(`helm pull oci://ghcr.io/krateo-blueprints/charts/openstack-neutron-operator-kog --version X.Y.Z --untar`).
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -47,11 +48,11 @@ stamps it from the git tag and attaches the stamped file to the GitHub release; 
 Applying the CompositionDefinition makes Krateo generate a Composition CRD via `crdgen`:
 
 - **group** = `composition.krateo.io`
-- **version** = chart version `0.2.0` → `v0-2-0`
+- **version** = chart version `0.2.1` → `v0-2-1`
 - **Kind** = PascalCase of the definition name (hyphens removed):
   `openstack-neutron-operator-kog` → `OpenstackNeutronOperatorKog`
 
-So the Composition CR is `composition.krateo.io/v0-2-0`, Kind `OpenstackNeutronOperatorKog`. Its
+So the Composition CR is `composition.krateo.io/v0-2-1`, Kind `OpenstackNeutronOperatorKog`. Its
 `spec` mirrors the chart values (see [configuration.md](configuration.md)); see
 [`examples/neutron-operator/composition.yaml`](../examples/neutron-operator/composition.yaml) for a complete instance. Creating this CR
 installs the operator layer (auth-bridge + RestDefinitions); it does not create any Neutron object.

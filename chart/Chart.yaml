@@ -7,7 +7,7 @@ description: |
   oasgen-provider + rest-dynamic-controller.
 type: application
 version: CHART_VERSION
-appVersion: "0.1.0"
+appVersion: "CHART_VERSION"
 keywords:
   - krateo
   - kog

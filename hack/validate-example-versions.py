@@ -3,7 +3,7 @@
 
 WHY THIS EXISTS. crdgen derives a Composition's apiVersion from the chart version of the
 CompositionDefinition that registers it: chart 0.1.2 -> composition.krateo.io/v0-1-2, and a CD
-at that version serves ONLY that version. release-tag stamps Chart.yaml and the root
+at that version serves ONLY that version. the release stamps Chart.yaml and the root
 compositiondefinition.yaml from the tag, but it deliberately does not touch examples/ (they are
 pinned fixtures a reader copies as-is). So the example has to be bumped by hand on every
 release, and a comment saying so is prose: examples/neutron-operator/composition.yaml stayed at
@@ -11,7 +11,7 @@ v0-1-0 through 0.1.1, matching no released CompositionDefinition.
 
 This makes the hand bump a precondition of the release instead. hack/release-preflight runs it,
 called by the org-standard reusable release-preflight.yaml (krateo-blueprints/charts, PUBLISHING.md
-rule 12) as release-tag's first job; package-and-push needs that job, so a stale example publishes
+rule 12) by the shared release-oci before anything is pushed, so a stale example publishes
 nothing.
 
 Usage: validate-example-versions.py <version> [examples-dir]
@@ -37,7 +37,7 @@ API_VERSION = re.compile(r"^apiVersion:\s*[\"']?" + re.escape(GROUP) + r"/([^\s\
 def main(version, examples_dir):
     # The version's shape is checked before this runs, by the shared release-preflight.yaml (charts 1.4.3 and later),
     # with rule 13's exact pattern; the check that stood here (^[0-9]+\.[0-9]+\.[0-9]+$) accepted 0.015.0 and is
-    # retired. hack/validate-shared-preflight.py requires the pinned shared step to refuse what it refused. An empty
+    # retired. An empty
     # version still names nothing, so it is refused here too.
     if not version:
         print("FAIL: empty version")

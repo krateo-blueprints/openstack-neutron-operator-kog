@@ -11,6 +11,22 @@ timestamp: 2026-11-18T00:00:00Z
 
 Curated history of notable changes and decisions. Newest first.
 
+## Unreleased — releases reach the helm index (0.2.1)
+
+`appVersion` is now the `CHART_VERSION` placeholder, stamped from the tag like `version`. It was a literal
+`"0.1.0"` through 0.2.0, which `app.kubernetes.io/version` then reported on every object (REPOSITORY.md R4).
+Both the release's preflight and `lint.yaml` refuse a chart whose `version` or `appVersion` is not the
+placeholder. The example Composition and the docs name `v0-2-1`. 0.2.1 changes nothing else: it is the first
+release through the shared workflow.
+
+The release was its own `release-tag.yaml`, which pushed to GHCR and never called the publisher, so
+0.1.1, 0.1.2 and 0.2.0 were in GHCR and the Marketplace still listed 0.1.0. It is now a call to the shared
+`release-oci`, which pushes, indexes the GHCR bytes in the `blueprints` channel and checks the served index
+(PUBLISHING.md rule 1, REPOSITORY.md R5). The CompositionDefinition now ships inside the chart package, which
+the index requires (rule 3); the earlier packages did not carry it. `lint.yaml` also runs on pushes to `main`,
+which the release's lint check (rule 10) reads. The release-asset publisher and its race test, and the
+check that read the old workflow's preflight pin, were retired with the workflow.
+
 ## 0.2.0 — provider networks, typed allocation pools, stricter CI and release gates
 
 Summary of what `main` gained since 0.1.2. The detail is in the entries below.

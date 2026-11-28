@@ -68,7 +68,7 @@ kubectl apply -f examples/composition.yaml
 ```
 
 The Composition CR's Kind is `OpenstackNeutronOperatorKog` (PascalCase of the CompositionDefinition
-name) and its apiVersion is `composition.krateo.io/v0-2-0` (derived from chart version `0.2.0`; it changes
+name) and its apiVersion is `composition.krateo.io/v0-2-1` (derived from chart version `0.2.1`; it changes
 with every release). See
 [examples.md](examples.md) and [api.md](api.md).
 

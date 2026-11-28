@@ -4,6 +4,9 @@ name: lint
 # satisfies its values.schema.json. Shape-agnostic: charts are discovered by locating each
 # Chart.yaml (skipping vendored subcharts under charts/), so it works for any repo layout.
 on:
+  push:
+    branches:
+      - main
   pull_request:
     paths:
       - "**"
@@ -29,16 +32,20 @@ jobs:
       - name: Install Helm
         uses: azure/setup-helm@v4
 
+      # Both fields must carry the placeholder, so a release stamps both from the tag (REPOSITORY.md R4); a literal
+      # appVersion drifts from the version it ships with. Checked before the placeholder is stamped for CI.
+      - name: version and appVersion are the CHART_VERSION placeholder
+        run: |
+          set -euo pipefail
+          grep -qx 'version: CHART_VERSION' chart/Chart.yaml && grep -qx 'appVersion: "CHART_VERSION"' chart/Chart.yaml \
+            || { echo "::error::chart/Chart.yaml must declare version: CHART_VERSION and appVersion: \"CHART_VERSION\""; exit 1; }
+          grep -qx '    version: CHART_VERSION' compositiondefinition.yaml \
+            || { echo "::error::compositiondefinition.yaml must install version CHART_VERSION"; exit 1; }
+
       - name: Stamp the CHART_VERSION placeholder for CI
         run: |
           find . -type f -name Chart.yaml -not -path '*/charts/*' -not -path './.git/*' \
             -exec sed -i "s/CHART_VERSION/0.0.0-ci/g" {} +
-
-      # Gating. release-tag attaches the stamped CompositionDefinition to a release that release-notes
-      # may create concurrently; the publisher must treat "already exists" as success and still fail on
-      # anything else. Runs against a stand-in gh, no network.
-      - name: Release asset publisher survives the release-notes race (hack/test-publish-release-assets.sh)
-        run: bash hack/test-publish-release-assets.sh
 
       - name: helm template + lint every chart (informational)
         run: |
@@ -92,12 +99,6 @@ jobs:
       # compareScope. Refuses a RestDefinition that has one without `compareScope: updatable`; self-tests first.
       - name: create-only fields are not compared as drift
         run: python3 hack/validate-create-only-fields.py chart
-
-      # The release's version shape is the shared release-preflight's (charts 1.4.3+, rule 13's exact pattern); this
-      # repository's looser check was retired. Fetches the pinned release-preflight.yaml and requires it to refuse
-      # what that check refused, and 0.015.0.
-      - name: The pinned shared release-preflight refuses every non-plain version
-        run: python3 hack/validate-shared-preflight.py .
 
       # validate-example-versions.py is right on its own: 0-1-2 is refused (the served version cannot tell it from
       # 0.1.2), and a mutant without that refusal must accept it.
