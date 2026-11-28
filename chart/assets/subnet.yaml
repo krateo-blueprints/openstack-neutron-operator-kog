@@ -34,13 +34,22 @@ components:
           description: "4 or 6."
         gateway_ip:
           type: string
+          description: "Gateway address. Omit for Neutron's default (the first address of the cidr); set it to the physical router's address on an external subnet."
         enable_dhcp:
           type: boolean
         allocation_pools:
           type: array
+          description: "Address ranges Neutron may allocate from. On an external network these are the floating IP and router-gateway ranges."
           items:
             type: object
-            additionalProperties: true
+            required:
+              - start
+              - end
+            properties:
+              start:
+                type: string
+              end:
+                type: string
         dns_nameservers:
           type: array
           items:

@@ -1,0 +1,77 @@
+# A flat OpenStack EXTERNAL (provider) network and its subnet, declared as Kubernetes CRs.
+#
+# The provider:* attributes and router:external are admin-only in Neutron's default policy, so the
+# clouds.yaml Secret behind the auth-bridge (authBridge.cloudsSecret) must hold admin credentials.
+# provider:network_type, provider:physical_network and provider:segmentation_id are create-only:
+# change them by deleting and recreating the CR. physical_network must name a bridge mapping that
+# exists on the cloud's network nodes (for example "physnet1").
+#
+# Per-Kind <Kind>Configurations carry the bearer token the auth-bridge replaces, as in
+# network-resources.yaml. This file brings the two it needs, so it can be applied on its own:
+#   kubectl create secret generic neutron-token --from-literal=token=proxy-injects-real-token -n krateo-system
+---
+apiVersion: network.openstack.krateo.io/v1alpha1
+kind: NeutronNetworkConfiguration
+metadata:
+  name: neutron-config
+  namespace: krateo-system
+spec:
+  authentication:
+    bearer:
+      tokenRef:
+        name: neutron-token
+        namespace: krateo-system
+        key: token
+---
+apiVersion: network.openstack.krateo.io/v1alpha1
+kind: NeutronSubnetConfiguration
+metadata:
+  name: neutron-config-subnet
+  namespace: krateo-system
+spec:
+  authentication:
+    bearer:
+      tokenRef:
+        name: neutron-token
+        namespace: krateo-system
+        key: token
+---
+apiVersion: network.openstack.krateo.io/v2-0
+kind: NeutronNetwork
+metadata:
+  name: external-net
+  namespace: krateo-system
+spec:
+  configurationRef:
+    name: neutron-config
+    namespace: krateo-system
+  network:
+    name: external-net
+    admin_state_up: true
+    router:external: true
+    provider:network_type: flat
+    provider:physical_network: physnet1
+---
+apiVersion: network.openstack.krateo.io/v2-0
+kind: NeutronSubnet
+metadata:
+  name: external-subnet
+  namespace: krateo-system
+spec:
+  configurationRef:
+    name: neutron-config-subnet
+    namespace: krateo-system
+  subnet:
+    name: external-subnet
+    # The id of the network above: read it from status.network.id once the NeutronNetwork is Ready.
+    network_id: "<external-net id from NeutronNetwork status.network.id>"
+    cidr: 203.0.113.0/24
+    ip_version: 4
+    # The physical router's address on this segment.
+    gateway_ip: 203.0.113.1
+    # DHCP stays off on an external subnet: the provider's own router owns the segment.
+    enable_dhcp: false
+    # The range Neutron hands out for floating IPs and router gateways.
+    allocation_pools:
+      - start: 203.0.113.100
+        end: 203.0.113.200

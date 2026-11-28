@@ -11,6 +11,24 @@ timestamp: 2026-11-18T00:00:00Z
 
 Curated history of notable changes and decisions. Newest first.
 
+## Unreleased — external (provider) networks: `provider:*`, `router:external`, typed allocation pools
+
+`NeutronNetwork` gains `provider:network_type` (enum flat, vlan, vxlan, gre, geneve, local),
+`provider:physical_network` and `provider:segmentation_id` next to the existing `router:external`, and reads
+all four back into `status.network`. A colon in a property name needed no mapping: oasgen-provider 0.80.0
+rendered it into the CRD as-is (`oasgen-render`), the apiserver's own CRD validation accepted all eight
+generated CRDs (`ValidateCustomResourceDefinition` from apiextensions-apiserver v0.35.1), and the field
+path parser takes `network.provider:network_type`. The provider attributes are create-only (Neutron ML2
+`_update_provider_network_attributes`, `stable/2026.1`), so the update body is a separate schema without them
+and the RestDefinition declares `compareScope: updatable`; new gate `hack/validate-create-only-fields.py`
+refuses that combination being broken. `NeutronSubnet.allocation_pools` is now a typed list of
+`{start, end}` (it was an untyped object), and `gateway_ip` was already there. New sample
+`chart/samples/external-network.yaml`.
+
+**Not tested against a live OpenStack.** The CRD, the sample and the gates were checked offline. Whether an
+unchanged `provider:segmentation_id` in an unrelated update is accepted on a network with bound ports is
+open; the openstack blueprint's #307 run is where that gets measured.
+
 ## Unreleased — create reachability rests on evidence, not on a declared 404
 
 Same `hack/validate-findby-identifiers.py` as keystone-kog's. rest-dynamic-controller decides absence

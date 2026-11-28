@@ -84,10 +84,64 @@ rejects with "no matches for kind".
 Neutron wraps payloads in a single-key envelope, and the CR mirrors that. For `NeutronNetwork`:
 
 - `spec.network.*` — the desired Neutron `network` fields (e.g. `name`, `admin_state_up`, `shared`,
-  `router:external`, `description`, `port_security_enabled`).
+  `router:external`, `provider:network_type`, `provider:physical_network`, `provider:segmentation_id`,
+  `description`, `port_security_enabled`).
 - `spec.configurationRef` — reference to the `<Kind>Configuration` CR carrying the bearer token.
 - `status.network.id` — the created object's UUID (used for cross-resource references).
 - `status.network.status` — the Neutron object status.
+- `status.network.router:external`, `status.network.provider:network_type`,
+  `status.network.provider:physical_network`, `status.network.provider:segmentation_id` — what Neutron
+  reports back for those attributes. Neutron omits the provider attributes for a non-admin token, and an
+  absent field is skipped, so these stay empty rather than failing the reconcile.
+
+### External (provider) networks
+
+`NeutronNetwork` and `NeutronSubnet` can declare an OpenStack external network. The attribute names are
+Neutron's own, colon included (Networking API v2.0, `POST` / `PUT /v2.0/networks`):
+
+| `spec.network.` field | Type | Create | Update | Notes |
+|---|---|---|---|---|
+| `router:external` | boolean | yes | yes | Marks an external network. |
+| `provider:network_type` | enum `flat` `vlan` `vxlan` `gre` `geneve` `local` | yes | **no** | Create-only. |
+| `provider:physical_network` | string | yes | **no** | Create-only. Must be a bridge mapping the cloud knows (`flat`, `vlan`). |
+| `provider:segmentation_id` | integer | yes | **no** | Create-only here (see below). VLAN id, or tunnel id. |
+
+`NeutronSubnet` expresses the rest of an external segment with `spec.subnet.gateway_ip` (string) and
+`spec.subnet.allocation_pools` (a list of `{start, end}`, both required). The example
+[`chart/samples/external-network.yaml`](../chart/samples/external-network.yaml) declares a flat external
+network and its subnet.
+
+**Admin token.** `router:external` and the `provider:*` attributes are admin-only in Neutron's default
+policy. The generated controller uses the token the auth-bridge injects, so a CR that sets any of them needs
+the admin-scoped `clouds.yaml` in `authBridge.cloudsSecret`. With a member-scoped Secret Neutron answers 403
+and the CR reports a failed reconcile.
+
+**Colon-named properties.** A colon in a CRD property name needs no mapping. oasgen-provider 0.80.0 renders
+`provider:network_type` into the generated CRD under that exact name, and the apiserver's own CRD validation
+(`ValidateCustomResourceDefinition`, apiextensions-apiserver v0.35.1) accepts all eight generated CRDs.
+rest-dynamic-controller builds the request body from `spec.network` as it is, so the same name is the CR
+field, the CRD property and the key of the JSON sent to Neutron. In a `RestDefinition` field path write the
+name bare (`network.provider:network_type`) or quoted (`network['provider:network_type']`); both parse to the
+same key. `kubectl` JSONPath takes it bare or quoted too.
+
+**Create-only, and what happens on drift.** Neutron's ML2 plugin refuses an update that changes
+`provider:network_type` or `provider:physical_network` ("Plugin does not support updating the following
+provider network attributes", `neutron/plugins/ml2/plugin.py` `_update_provider_network_attributes`, read at
+`stable/2026.1`). A `provider:segmentation_id` update is possible only for a single-segment network, with a
+mechanism driver that supports it and only while every port has an unbound or supported vif type, so this KOG
+does not offer it as an updatable field. Accordingly the update body schema (`NetworkUpdateSpec`) leaves the
+three out, and the RestDefinition declares `compareScope: updatable`, so they are not compared as drift. The
+consequences:
+
+- Editing one of the three on an existing CR does **not** by itself trigger a reconcile of that field. The
+  CR keeps describing the network as it was created, so delete and recreate the CR to change them.
+- rest-dynamic-controller sends the whole `spec.network` object in every update, so the three attributes
+  ride along on an unrelated update (for example a new `description`). Neutron accepts an unchanged
+  `network_type` and `physical_network`. An unchanged `segmentation_id` is also processed by
+  `_update_segmentation_id`, which checks the network's ports; whether that can reject an unrelated update
+  on a network with bound ports has not been tested against a live Neutron.
+- `hack/validate-create-only-fields.py` refuses any RestDefinition whose create body has fields the update
+  body lacks unless it declares `compareScope: updatable`.
 
 The `RestDefinition` declares the identifiers and the extra status fields exposed. For `NeutronNetwork`
 ([`chart/templates/rd-network.yaml`](../chart/templates/rd-network.yaml)):
