@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@v5
 
       # Both fields must carry the placeholder, so a release stamps both from the tag (REPOSITORY.md R4); a literal
       # appVersion drifts from the version it ships with. Checked before the placeholder is stamped for CI.
@@ -74,7 +74,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@v5
 
       - uses: actions/setup-python@v5
         with:
