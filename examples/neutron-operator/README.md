@@ -63,6 +63,11 @@ kubectl -n krateo-system create secret generic neutron-token \
 kubectl -n krateo-system apply -f network-resources.yaml
 ```
 
+To declare an OpenStack external (provider) network, apply
+[`external-network.yaml`](external-network.yaml) instead. It sets `router:external` and the `provider:*`
+attributes, which Neutron allows only for an admin, so the `neutron-clouds` Secret must hold admin
+credentials. See [../../docs/api.md](../../docs/api.md) for which of those attributes are create-only.
+
 Cross-resource references are by OpenStack UUID. Read the network id from its status and set it on the
 subnet's `spec.subnet.network_id`:
 

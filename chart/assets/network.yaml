@@ -16,6 +16,9 @@ components:
       type: http
       scheme: bearer
   schemas:
+    # CREATE body. The three provider attributes are admin-only and create-only (see NetworkUpdateSpec).
+    # Neutron api-ref, Networks (v2.0) + the provider-network and external-net extensions;
+    # Neutron stable/2026.1 neutron/plugins/ml2/plugin.py _update_provider_network_attributes.
     NetworkSpec:
       type: object
       properties:
@@ -27,7 +30,40 @@ components:
           type: boolean
         router:external:
           type: boolean
-          description: "Mark as an external network."
+          description: "Mark as an external network. Admin only by default policy."
+        provider:network_type:
+          type: string
+          enum:
+            - flat
+            - vlan
+            - vxlan
+            - gre
+            - geneve
+            - local
+          description: "Provider network type. Admin only. Create-only: Neutron's ML2 plugin refuses an update that changes it."
+        provider:physical_network:
+          type: string
+          description: "Physical network name the provider network maps to (flat and vlan). Admin only. Create-only."
+        provider:segmentation_id:
+          type: integer
+          description: "VLAN id, or tunnel id for vxlan, gre and geneve. Admin only. Create-only."
+        description:
+          type: string
+        port_security_enabled:
+          type: boolean
+    # UPDATE body: every attribute of NetworkSpec that a PUT can change. The provider attributes are absent
+    # on purpose, so compareScope: updatable (rd-network.yaml) does not compare them as drift.
+    NetworkUpdateSpec:
+      type: object
+      properties:
+        name:
+          type: string
+        admin_state_up:
+          type: boolean
+        shared:
+          type: boolean
+        router:external:
+          type: boolean
         description:
           type: string
         port_security_enabled:
@@ -39,6 +75,13 @@ components:
       properties:
         network:
           $ref: '#/components/schemas/NetworkSpec'
+    NetworkUpdateRequest:
+      type: object
+      required:
+        - network
+      properties:
+        network:
+          $ref: '#/components/schemas/NetworkUpdateSpec'
     NetworkSummary:
       type: object
       properties:
@@ -52,6 +95,14 @@ components:
           type: boolean
         shared:
           type: boolean
+        router:external:
+          type: boolean
+        provider:network_type:
+          type: string
+        provider:physical_network:
+          type: string
+        provider:segmentation_id:
+          type: integer
     NetworkEnvelope:
       type: object
       properties:
@@ -111,7 +162,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NetworkCreateRequest'
+              $ref: '#/components/schemas/NetworkUpdateRequest'
       responses:
         '200':
           description: OK

@@ -88,6 +88,11 @@ jobs:
       - name: findby identifiers are keys of the list item
         run: python3 hack/validate-findby-identifiers.py chart
 
+      # A create-only field (in the create body, absent from the update body) read as drift forever under the default
+      # compareScope. Refuses a RestDefinition that has one without `compareScope: updatable`; self-tests first.
+      - name: create-only fields are not compared as drift
+        run: python3 hack/validate-create-only-fields.py chart
+
       # The release's version shape is the shared release-preflight's (charts 1.4.3+, rule 13's exact pattern); this
       # repository's looser check was retired. Fetches the pinned release-preflight.yaml and requires it to refuse
       # what that check refused, and 0.015.0.

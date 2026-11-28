@@ -26,6 +26,12 @@ object.
 | `NeutronSecurityGroupRule` | `/v2.0/security-group-rules` | create / get / delete (immutable) |
 | `NeutronFloatingIP` | `/v2.0/floatingips` | create / get / update / delete |
 
+`NeutronNetwork` and `NeutronSubnet` can declare an OpenStack **external (provider) network**:
+`router:external`, `provider:network_type`, `provider:physical_network`, `provider:segmentation_id`, and on
+the subnet `gateway_ip` and `allocation_pools`. These need an admin-scoped `clouds.yaml`, and the
+`provider:*` attributes are create-only — see [docs/api.md](docs/api.md#external-provider-networks) and
+[`chart/samples/external-network.yaml`](chart/samples/external-network.yaml).
+
 Every resource payload is envelope-wrapped (`{network:{…}}`, `{subnet:{…}}`, …), so each Kind is prefixed
 `Neutron*` to avoid the crdgen Kind-vs-property collision. (The router-interface actions are not
 envelope-wrapped; `NeutronRouterInterface` keeps the prefix for consistency.) All Kinds share the API group

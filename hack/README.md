@@ -47,6 +47,16 @@ The top-level README holds exactly one declaration:
 - **Refused:** no declaration, more than one, a floor below 0.52.0, an exclusion at or below the floor
   (it excludes nothing), and a duplicate exclusion.
 
+## validate-create-only-fields.py
+
+A property the create body declares and the update body does not is create-only (`NeutronNetwork`'s
+`provider:*` attributes). Under the default `compareScope: fullSpec` an edit to one reads as drift forever:
+the update cannot carry it, so the same difference is found on every reconcile. The gate refuses such a
+RestDefinition unless it declares `compareScope: updatable` (rest-dynamic-controller
+`internal/tools/client/clienttools.go` `UpdatableBodyPaths`; the option exists at the 0.52.0 floor). It
+self-tests by mutating a RestDefinition with and without the declaration, and refuses to pass when no
+RestDefinition has a create-only field to test against.
+
 ## Other gates
 
 - `validate-status-fields.py`: every identifier and additionalStatusField resolves in its observe response.

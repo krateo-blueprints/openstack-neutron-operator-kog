@@ -17,6 +17,16 @@ spec:
     additionalStatusFields:
       - network.id
       - network.status
+      # Appended (additionalStatusFields is append-only). Read back only for an admin token; Neutron
+      # omits the provider attributes for anyone else, and an absent field is skipped, not an error.
+      - network.router:external
+      - network.provider:network_type
+      - network.provider:physical_network
+      - network.provider:segmentation_id
+    # Drift is compared only on what the update body can carry (NetworkUpdateSpec). The provider attributes
+    # are create-only in Neutron, so comparing them could only produce a difference no PUT can fix.
+    # hack/validate-create-only-fields.py refuses a create-only field without this.
+    compareScope: updatable
     verbsDescription:
       - action: create
         method: POST

@@ -14,6 +14,7 @@ docs/quickstart.md: end-to-end walkthrough — install, apply CRs, see them in H
 examples/neutron-operator/README.md: install the operator as a Composition then create sample Neutron resources
 examples/neutron-operator/composition.yaml: the operator Composition CR (auth-bridge + RestDefinitions; enables network/subnet, disables floatingip)
 examples/neutron-operator/network-resources.yaml: sample Neutron CRs plus the <Kind>Configuration carrying the token
+examples/neutron-operator/external-network.yaml: a flat external (provider) network and its subnet (needs an admin clouds.yaml)
 # Source (read at the same tag; the docs above are derived from these):
 README.md: the short version — resources, auth, quickstart, repo layout
 chart/Chart.yaml: chart metadata, version, Krateo annotations
@@ -24,10 +25,12 @@ chart/templates/rd-network.yaml: a per-resource RestDefinition — Kind, identif
 chart/templates/rd-router-interface.yaml: the one findby-observed Kind — router interface found as a port via GET /v2.0/ports, matched before create
 hack/validate-status-fields.py: CI gate — every identifier/additionalStatusField resolves in its observe response schema
 hack/validate-findby-identifiers.py: CI gate — every findby identifier is a key of the declared list item (response fieldMappings honoured)
+hack/validate-create-only-fields.py: CI gate — a create-only field (in the create body, not the update body) needs compareScope updatable
 hack/release-preflight: run by the org release-preflight workflow with the tag before anything is published; non-zero refuses the release
 hack/validate-example-versions.py: what the preflight checks — example Compositions must name v<tag>
 chart/templates/auth-bridge-deployment.yaml: the auth-bridge Deployment (openstack-client image running the proxy)
 chart/scripts/openstack-auth-proxy.py: the openstacksdk Keystone-auth reverse proxy that injects a fresh X-Auth-Token
 chart/assets/network.yaml: a hand-crafted Neutron OAS subset (network), bundled into a ConfigMap
 chart/samples/network-resources.yaml: the bundled sample Neutron CRs
+chart/samples/external-network.yaml: the bundled external-network sample
 compositiondefinition.yaml: this component's registration (spec.chart.version = the published chart)
