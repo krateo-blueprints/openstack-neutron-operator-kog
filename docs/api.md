@@ -30,8 +30,9 @@ spec:
     version: "0.2.0"
 ```
 
-In the repository `spec.chart.version` is the `CHART_VERSION` placeholder. The `release-tag` workflow
-stamps it from the git tag and attaches the stamped file to the GitHub release; apply that one.
+In the repository `spec.chart.version` is the `CHART_VERSION` placeholder. The release workflow
+stamps it from the git tag and ships the stamped file inside the chart package; apply that one
+(`helm pull oci://ghcr.io/krateo-blueprints/charts/openstack-neutron-operator-kog --version X.Y.Z --untar`).
 
 | Field | Type | Description |
 |-------|------|-------------|

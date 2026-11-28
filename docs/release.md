@@ -1,27 +1,30 @@
 ---
 type: Runbook
 title: openstack-neutron-operator-kog — release
-description: How a release ships — a SemVer git tag runs the org release-preflight hook (refusing if the example Composition names another version), stamps the chart and the CompositionDefinition, then helm push to oci://ghcr.io/krateo-blueprints/charts and attaches the stamped CompositionDefinition to the release.
+description: How a release ships — a SemVer git tag runs the shared release-oci workflow, which stamps the chart and the CompositionDefinition, pushes to GHCR, and indexes the same bytes in the krateo-blueprints helm index the Marketplace installs from.
 resource: oci://ghcr.io/krateo-blueprints/charts/openstack-neutron-operator-kog
 tags: [kog, openstack, neutron, release, oci, ghcr]
-timestamp: 2026-11-17T00:00:00Z
+timestamp: 2026-11-28T00:00:00Z
 ---
 
 # Release
 
-The chart is published as an OCI artifact to GHCR by the `release-tag` workflow
-([`.github/workflows/release-tag.yaml`](../.github/workflows/release-tag.yaml)).
+The chart is published by [`release-oci.yaml`](../.github/workflows/release-oci.yaml), which calls the
+organisation's shared `release-oci` workflow (krateo-platformops/.github, pinned by commit SHA). It pushes
+the chart to GHCR and then indexes the same bytes in the krateo-blueprints helm index (channel
+`blueprints`), which is where the Marketplace reads its versions from. A chart that is in GHCR and not in
+the index is not published (krateo-blueprints/charts PUBLISHING.md rule 1).
 
 ## What ships
 
 - The Helm chart under [`chart/`](../chart), pushed to
   `oci://ghcr.io/krateo-blueprints/charts/openstack-neutron-operator-kog:<tag>`.
-- The CompositionDefinition, attached to the GitHub release as `compositiondefinition.yaml`.
+- The CompositionDefinition, shipped inside the chart package as `openstack-neutron-operator-kog/compositiondefinition.yaml`.
+- The same package, in the `blueprints` index.
 
 In git, both [`chart/Chart.yaml`](../chart/Chart.yaml) `version` and
 [`compositiondefinition.yaml`](../compositiondefinition.yaml) `spec.chart.version` are the
-`CHART_VERSION` placeholder. The workflow stamps both from the tag, so neither is bumped by hand.
-Apply the CompositionDefinition attached to the release, not the one in the repository.
+`CHART_VERSION` placeholder. The release stamps both from the tag, so neither is bumped by hand.
 
 ## How a release is cut
 
@@ -37,42 +40,57 @@ Apply the CompositionDefinition attached to the release, not the one in the repo
 2. Push a **SemVer tag**, with no `v` prefix:
 
    ```bash
-   git tag 0.1.3
-   git push origin 0.1.3
+   git tag X.Y.Z
+   git push origin X.Y.Z
    ```
 
-If the release refuses at the example check, nothing has been published yet. Delete the tag (locally and
-on the remote), merge the bump, and push the tag again.
+If a check refuses the release, nothing has been published yet. Fix the cause on `main`, delete the tag
+(locally and on the remote), and push it again.
 
 ## What the workflow does
 
-On a tag matching `[0-9]+.[0-9]+.[0-9]+`, [`release-tag.yaml`](../.github/workflows/release-tag.yaml)
-runs two jobs.
+On a tag matching `[0-9]+.[0-9]+.[0-9]+`:
 
-**`preflight`** calls the org-standard reusable `release-preflight.yaml` from krateo-blueprints/charts
-(PUBLISHING.md rule 12). That workflow runs this repository's executable
-[`hack/release-preflight`](../hack/release-preflight) with the tag as `$1`. Here it **refuses the
-release** unless every `composition.krateo.io` Composition under `examples/` names
-`v<tag with dots as dashes>` ([`hack/validate-example-versions.py`](../hack/validate-example-versions.py)).
+1. **preflight** (this repository): the commit being released has a successful `lint.yaml` run (rule 10),
+   `chart/Chart.yaml` `version` is `CHART_VERSION`, and the CompositionDefinition installs `CHART_VERSION`.
+2. **release-oci** (shared, pinned by SHA):
+   - runs the shared release preflight: a plain `X.Y.Z` (rule 13), then this repository's [`hack/release-preflight`](../hack/release-preflight), which refuses the release unless every `composition.krateo.io` Composition under `examples/` names `v<tag with dots as dashes>`;
+   - checks `CHARTS_PUBLISH_TOKEN` for presence and shape before anything is pushed;
+   - stamps `CHART_VERSION`, copies `compositiondefinition.yaml` from the repository root into the chart and
+     verifies it installs `oci://ghcr.io/krateo-blueprints/charts/openstack-neutron-operator-kog` at this version;
+   - runs the index content gate for channel `blueprints` (rules 2 and 3);
+   - pushes to GHCR, pulls the chart back from GHCR and indexes those bytes through `publish-chart`;
+   - waits until the served index lists the version and `helm pull --repo` installs it anonymously (rule 8).
+3. **release-notes** writes the release body.
 
-**`package-and-push`** declares `needs: preflight`, so a refusal publishes nothing. It:
+A run is idempotent for a version that is already in GHCR: a package whose contents match what GHCR holds
+is skipped, not pushed again, and is still sent to the index. Re-running a release that pushed and then
+failed to index therefore finishes it. A run whose contents differ from the published version is refused.
 
-1. checks out the repo and installs Helm;
-2. stamps `CHART_VERSION` in the root `compositiondefinition.yaml` with the tag;
-3. logs in to GHCR with the workflow `GITHUB_TOKEN`;
-4. stamps `CHART_VERSION` in `Chart.yaml`, then `helm package --version <tag>` and `helm push`;
-5. creates the GitHub release if needed and attaches the stamped `compositiondefinition.yaml`.
+## After the tag
 
-`helm lint` / `helm template` and the `status-fields` gate run on pull requests
-([`.github/workflows/lint.yaml`](../.github/workflows/lint.yaml)), not on the tag.
+The CompositionDefinition to register is the one inside the released chart:
 
-The `preflight` job pins krateo-blueprints/charts 1.1.0 by its full commit SHA, with `# 1.1.0`
-beside it, and never a branch. [`.github/dependabot.yml`](../.github/dependabot.yml) proposes each newer
-release as a reviewed PR (PUBLISHING.md rule 9).
+```console
+$ helm pull oci://ghcr.io/krateo-blueprints/charts/openstack-neutron-operator-kog --version X.Y.Z --untar
+```
 
-## Documentation gate
+There is no separate GitHub release asset for it from the first release made through `release-oci`.
+Earlier releases keep the `compositiondefinition.yaml` asset they were given.
 
-Documentation is linted on pull requests by the `lint-docs` job in
-[`.github/workflows/lint.yaml`](../.github/workflows/lint.yaml), which reuses
-`krateo-platformops/.github/.github/workflows/lint-docs.yaml`. Keep the core doc set, frontmatter, and
-[`docs/llms.txt`](llms.txt) links valid — see [log.md](log.md) for the standard adoption.
+## Dry run
+
+`release-oci.yaml` can be dispatched by hand, and a manual run is a rehearsal unless `dry_run` is unchecked.
+A dispatch has a branch as its ref, so it must be given `chart_version`. It builds from the branch, so it
+cannot publish a version that a tag already released.
+
+## Pre-merge and PR checks
+
+`lint.yaml` runs on every pull request and every push to `main`, so a released commit has a lint run
+(rule 10). Documentation is linted by the `lint-docs` job, which reuses
+`krateo-platformops/.github/.github/workflows/lint-docs.yaml`. Keep the core doc set, frontmatter and
+[`docs/llms.txt`](llms.txt) links valid; see [log.md](log.md) for the history.
+
+Every reusable workflow this repository calls is pinned by full commit SHA with its release in a comment,
+and [`.github/dependabot.yml`](../.github/dependabot.yml) proposes each newer release as a reviewed PR
+(PUBLISHING.md rule 9).

@@ -121,7 +121,7 @@ immutable too.
 ## Develop & release
 
 The chart is published to `oci://ghcr.io/krateo-blueprints/charts/openstack-neutron-operator-kog` by
-the `release-chart` workflow ([`.github/workflows/release-tag.yaml`](.github/workflows/release-tag.yaml))
+the shared `release-oci` workflow, called by [`.github/workflows/release-oci.yaml`](.github/workflows/release-oci.yaml), which also indexes it in the krateo-blueprints helm index,
 on a SemVer git tag that matches `chart/Chart.yaml` `version` (no `v` prefix):
 
 ```bash
