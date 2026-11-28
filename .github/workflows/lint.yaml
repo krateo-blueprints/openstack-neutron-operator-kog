@@ -32,6 +32,16 @@ jobs:
       - name: Install Helm
         uses: azure/setup-helm@v4
 
+      # Both fields must carry the placeholder, so a release stamps both from the tag (REPOSITORY.md R4); a literal
+      # appVersion drifts from the version it ships with. Checked before the placeholder is stamped for CI.
+      - name: version and appVersion are the CHART_VERSION placeholder
+        run: |
+          set -euo pipefail
+          grep -qx 'version: CHART_VERSION' chart/Chart.yaml && grep -qx 'appVersion: "CHART_VERSION"' chart/Chart.yaml \
+            || { echo "::error::chart/Chart.yaml must declare version: CHART_VERSION and appVersion: \"CHART_VERSION\""; exit 1; }
+          grep -qx '    version: CHART_VERSION' compositiondefinition.yaml \
+            || { echo "::error::compositiondefinition.yaml must install version CHART_VERSION"; exit 1; }
+
       - name: Stamp the CHART_VERSION placeholder for CI
         run: |
           find . -type f -name Chart.yaml -not -path '*/charts/*' -not -path './.git/*' \

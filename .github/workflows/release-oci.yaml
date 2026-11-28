@@ -73,20 +73,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # release-oci stamps CHART_VERSION wherever it appears. The chart must carry it as version, and the
-      # CompositionDefinition as the version it installs (PUBLISHING.md rule 4).
+      # release-oci stamps CHART_VERSION wherever it appears. The chart must carry it as version AND appVersion (R4),
+      # and the CompositionDefinition as the version it installs.
       - name: Chart and CompositionDefinition take their version from the tag
         run: |
           set -euo pipefail
           f=chart/Chart.yaml
-          v=$(sed -n 's/^version: *//p' "$f" | tr -d '"')
-          if [ "$v" != CHART_VERSION ]; then
-            echo "::error::$f has version '$v'; it must be CHART_VERSION"
+          v=$(sed -n 's/^version: *//p' "$f" | tr -d '"'); a=$(sed -n 's/^appVersion: *//p' "$f" | tr -d '"')
+          if [ "$v" != CHART_VERSION ] || [ "$a" != CHART_VERSION ]; then
+            echo "::error::$f has version '$v' appVersion '$a'; both must be CHART_VERSION"
             exit 1
           fi
           grep -qx '    version: CHART_VERSION' compositiondefinition.yaml \
             || { echo "::error::compositiondefinition.yaml must install version CHART_VERSION"; exit 1; }
-          echo "version and the CompositionDefinition's version are CHART_VERSION"
+          echo "version, appVersion and the CompositionDefinition's version are CHART_VERSION"
 
   # The org's shared release, 2.3.2. Before anything is pushed it runs the release preflight (a plain
   # X.Y.Z version, PUBLISHING.md rules 12-13, and this repository's hack/release-preflight hook), checks
