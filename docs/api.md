@@ -135,11 +135,15 @@ consequences:
 
 - Editing one of the three on an existing CR does **not** by itself trigger a reconcile of that field. The
   CR keeps describing the network as it was created, so delete and recreate the CR to change them.
-- rest-dynamic-controller sends the whole `spec.network` object in every update, so the three attributes
-  ride along on an unrelated update (for example a new `description`). Neutron accepts an unchanged
-  `network_type` and `physical_network`. An unchanged `segmentation_id` is also processed by
-  `_update_segmentation_id`, which checks the network's ports; whether that can reject an unrelated update
-  on a network with bound ports has not been tested against a live Neutron.
+- rest-dynamic-controller builds the update body from the CR spec filtered by the update schema's TOP-LEVEL
+  keys only (oasgen-provider 0.80.0, `builder.go:727-731`), so `spec.network` goes out whole on every update
+  and the three attributes ride along. Neutron ignores an unchanged `provider:network_type` and
+  `provider:physical_network`, but runs a segment update for any `provider:segmentation_id`, and rejects it on
+  a VLAN network (id already allocated) and on vxlan, gre and geneve ("Only VLAN type networks can be
+  updated"). **A VLAN or tunnel external network with `provider:segmentation_id` must not be edited after
+  creation until rest-dynamic-controller builds the update body from the update schema; every edit would
+  return 400.** A flat external network has no segmentation id and is unaffected. Read from source, not
+  measured against a live Neutron.
 - `hack/validate-create-only-fields.py` refuses any RestDefinition whose create body has fields the update
   body lacks unless it declares `compareScope: updatable`.
 

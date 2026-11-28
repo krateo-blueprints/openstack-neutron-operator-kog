@@ -25,9 +25,13 @@ refuses that combination being broken. `NeutronSubnet.allocation_pools` is now a
 `{start, end}` (it was an untyped object), and `gateway_ip` was already there. New sample
 `chart/samples/external-network.yaml`.
 
-**Not tested against a live OpenStack.** The CRD, the sample and the gates were checked offline. Whether an
-unchanged `provider:segmentation_id` in an unrelated update is accepted on a network with bound ports is
-open; the openstack blueprint's #307 run is where that gets measured.
+**Not tested against a live OpenStack.** The CRD, the sample and the gates were checked offline.
+
+**Limit until a rest-dynamic-controller fix ships.** rest-dynamic-controller sends the whole `spec.network` on
+every update (it filters by the update schema's top-level keys only), and Neutron rejects a
+`provider:segmentation_id` update on VLAN and tunnel networks even when the value is unchanged. So VLAN and
+tunnel external networks with `provider:segmentation_id` must not be edited after creation. Flat networks are
+unaffected. Read from source (oasgen-provider 0.80.0, Neutron stable/2026.1), not measured live.
 
 ## Unreleased — create reachability rests on evidence, not on a declared 404
 
