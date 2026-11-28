@@ -11,7 +11,26 @@ timestamp: 2026-11-18T00:00:00Z
 
 Curated history of notable changes and decisions. Newest first.
 
-## Unreleased — external (provider) networks: `provider:*`, `router:external`, typed allocation pools
+## 0.2.0 — provider networks, typed allocation pools, stricter CI and release gates
+
+Summary of what `main` gained since 0.1.2. The detail is in the entries below.
+
+- **Provider (external) networks (#39).** `NeutronNetwork` gains `provider:network_type`,
+  `provider:physical_network` and `provider:segmentation_id` (`router:external` already existed), read back
+  into `status.network`. They are create-only, enforced by the new `hack/validate-create-only-fields.py` gate
+  and `compareScope: updatable`. `NeutronSubnet.allocation_pools` is a typed list of `{start, end}`. New
+  sample `chart/samples/external-network.yaml`.
+- **Known limit.** VLAN and tunnel networks with `provider:segmentation_id` must not be edited after creation
+  until krateo-platformops/oasgen-provider#960 ships; flat networks are unaffected. Not tested against a live
+  OpenStack.
+- **CI and release.** The findby and status-field gates were extended (#22-#28); the Neutron Kinds are
+  documented at `v2-0` (#21); every reusable workflow is pinned by commit SHA (#31-#35); charts are pushed
+  through the pinned chart-push action (#32); the release preflight refuses an example Composition at
+  another version, including a dashed one (#15, #35, #36); the release-notes race is survived when attaching
+  the CompositionDefinition (#29, #30).
+- **Examples and docs** now name `0.2.0` / `composition.krateo.io/v0-2-0`.
+
+## 0.2.0 — external (provider) networks: `provider:*`, `router:external`, typed allocation pools
 
 `NeutronNetwork` gains `provider:network_type` (enum flat, vlan, vxlan, gre, geneve, local),
 `provider:physical_network` and `provider:segmentation_id` next to the existing `router:external`, and reads
@@ -33,7 +52,7 @@ every update (it filters by the update schema's top-level keys only), and Neutro
 tunnel external networks with `provider:segmentation_id` must not be edited after creation. Flat networks are
 unaffected. Read from source (oasgen-provider 0.80.0, Neutron stable/2026.1), not measured live.
 
-## Unreleased — create reachability rests on evidence, not on a declared 404
+## 0.2.0 — create reachability rests on evidence, not on a declared 404
 
 Same `hack/validate-findby-identifiers.py` as keystone-kog's. rest-dynamic-controller decides absence
 from the wire status, so a 404 declared in the OAS is not evidence. Only `notFoundBody` and
@@ -41,7 +60,7 @@ from the wire status, so a 404 declared in the OAS is not evidence. Only `notFou
 citation. A get that tolerates 404 is warned about. `hack/README.md` names each declaration's
 consuming file:line. Neutron has no create-reach candidate, and the summary line says so.
 
-## Unreleased — findby gate: reachability, its oasgen floor, the inert findby+create shape
+## 0.2.0 — findby gate: reachability, its oasgen floor, the inert findby+create shape
 
 `hack/validate-findby-identifiers.py` is the same script as keystone-kog's. It refuses a findby that a
 spec-buildable get makes unreachable, and reports create reachability. It states the oasgen-provider
@@ -49,7 +68,7 @@ floor its verdicts assume (0.52.0, #421) and reads the repository's minimum from
 stated as `oasgen-provider >= 0.52.0`. A findby + get + create kind whose get declares no absence gets
 its own "inert" verdict. `NeutronRouterInterface` has no get, so its findby stays reachable.
 
-## Unreleased — status-field gate models a mapping's source removal
+## 0.2.0 — status-field gate models a mapping's source removal
 
 `hack/validate-status-fields.py` now knows that a response fieldMapping removes its source unless
 the source is itself a destination (rest-dynamic-controller `fieldmapping.NormalizeResponseBody`).
@@ -57,7 +76,7 @@ So a status field read from a moved source is reported as staying empty. It also
 observe verb's mappings. This is the same model as glance-kog's copy, whose `main()` is now
 identical. The current definitions pass either way.
 
-## Unreleased — findby gate: per-verb policy, both mapping lists, declared action-only kinds
+## 0.2.0 — findby gate: per-verb policy, both mapping lists, declared action-only kinds
 
 `hack/validate-findby-identifiers.py` gets the same update as keystone-kog's. It reads
 `identifiersMatchPolicy` from the findby verb (OR by default) and requires identifiers to exist in the
@@ -65,7 +84,7 @@ generated CR spec as well, reading request mappings from both lists. A never-mat
 only with a declared `kog.openstack.krateo.io/findby-action-only` reason. `NeutronRouterInterface`
 still passes: `router_id` comes from `device_id` and is a path parameter.
 
-## Unreleased — the Neutron Kinds are `v2-0`, not `v1alpha1`; findby gate
+## 0.2.0 — the Neutron Kinds are `v2-0`, not `v1alpha1`; findby gate
 
 - oasgen-provider serves each Neutron Kind at the version it derives from the OAS `info.version`. That
   is `"2.0"`, which becomes `v2-0` (oasgen-provider `internal/tools/render/render.go` `TargetVersion`,
