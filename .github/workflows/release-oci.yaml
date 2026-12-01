@@ -94,7 +94,7 @@ jobs:
   # it installs this chart at this version, and passes the package through the index's content gate
   # (channel, complete archive, sources, plain version). Then it pushes to GHCR, pulls the chart back and
   # indexes those bytes through publish-chart (rule 1). Pinned by full commit SHA: it receives
-  # CHARTS_PUBLISH_TOKEN, an org-wide write token. A manual run defaults to dry_run.
+  # PACKAGES_TOKEN, an org-wide write token. A manual run defaults to dry_run.
   release-oci:
     needs: preflight
     uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@ce0789323d6a51a9928d574b420a0e57385c1498 # 2.3.2
@@ -107,4 +107,4 @@ jobs:
       index_channel: blueprints
       dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     secrets:
-      charts_publish_token: ${{ secrets.CHARTS_PUBLISH_TOKEN }}
+      charts_publish_token: ${{ secrets.PACKAGES_TOKEN }}
