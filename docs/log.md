@@ -41,6 +41,16 @@ resource's own `PUT` nor its `POST` can carry it. Each tag set is therefore a su
   checkout, see its README): the generated spec, and the real controller against a stub that follows Neutron's
   tag semantics. Not run against a live Neutron.
 
+## Unreleased — a pre-release channel
+
+`prerelease.yaml` (dispatch only) publishes a commit's chart to GHCR at `X.Y.Z-main.g<sha7>` (`-dev.g<sha7>` off
+main), with the stamped CompositionDefinition and examples as a run artifact, so a live test can install a commit
+through its CompositionDefinition before any tag exists. It never reaches the Marketplace index: permissions are
+exactly `contents: read` and `packages: write`, no reusable workflow, no secret but `GITHUB_TOKEN`.
+`hack/release-version.sh` decides the two version shapes and `hack/release-preflight` now refuses a pre-release
+version for a tag; `hack/validate-prerelease-channel.py` (CI) checks all of it and mutates the workflow to prove
+each check fires. Adapted from openstack-cinder-provider-kog. See `docs/release.md`, "Pre-releases".
+
 ## Unreleased — releases reach the helm index (0.2.1)
 
 `appVersion` is now the `CHART_VERSION` placeholder, stamped from the tag like `version`. It was a literal

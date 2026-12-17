@@ -109,3 +109,10 @@ jobs:
       # 0.1.2), and a mutant without that refusal must accept it.
       - name: The example-version check refuses a dashed version on its own
         run: python3 hack/test-validate-example-versions.py
+
+      # Gating. prerelease.yaml reaches GHCR only: dispatch only, exactly contents: read + packages: write, no
+      # reusable workflow, no secret but GITHUB_TOKEN, no index, release or tag step; the pre-release shape checked
+      # before the push; the CompositionDefinition and examples stamped to agree. Then the version table, derive in
+      # a throwaway repository, and loosened and mutated copies, each of which must be caught.
+      - name: A pre-release reaches GHCR only (hack/validate-prerelease-channel.py)
+        run: python3 hack/validate-prerelease-channel.py .
