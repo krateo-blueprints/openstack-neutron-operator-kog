@@ -7,6 +7,7 @@ Two Go test files that run **inside an oasgen-provider checkout**, because the p
 |------|-----------|----------|
 | `neutron_tags_spec_test.go` | `go/oasgen-provider/internal/tools/oas2jsonschema/` | Do the `Neutron*Tags` kinds reach the generated schema with `spec.<param>`, `spec.tags` (set, 1..50, items 1..255) and `status.tags`? |
 | `neutron_tags_policy_test.go` | `go/oasgen-provider/internal/tools/oas2jsonschema/` | Do the rendered `ValidatingAdmissionPolicy` expressions (read from the render, evaluated by cel-go) admit `name == id`, refuse any other name with a message naming the rule, refuse an id change on UPDATE, and refuse a foreign namespace when one is configured? |
+| `neutron_tags_crd_names_test.go` | `go/oasgen-provider/internal/tools/render/` | Does each policy's `matchConstraints` name exactly the group and plural of the CRD `render.CRDs` generates, and an `apiVersions` of `*` or the served version? Controls: the singular, another group and an unserved version are refused. |
 | `neutron_tags_drift_test.go` | `go/rest-dynamic-controller/internal/controllers/` | Does the real controller detect each kind of tag drift, send the right `PUT`, and see a deleted set as gone? |
 
 ## Run

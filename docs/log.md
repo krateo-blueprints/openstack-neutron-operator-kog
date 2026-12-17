@@ -32,6 +32,11 @@ resource's own `PUT` nor its `POST` can carry it. Each tag set is therefore a su
   one cannot clear the other's tags. Needs Kubernetes >= 1.30 (`tagUniquenessPolicy.enabled: false` turns it off);
   `tagUniquenessPolicy.namespace` admits tag CRs in one namespace only, closing the cross-namespace gap that
   remains otherwise.
+- The policy's resource, group and apiVersions are asserted equal to the CRD the generator produces
+  (`render.CRDs`: `neutronnetworktags.network.openstack.krateo.io`, served `v2-0`), with the singular, another
+  group and an unserved version as controls, because a policy naming a plural the CRD lacks is admitted and
+  matches nothing. CI checks the same offline (`hack/validate-tag-kinds.py`, the "ends in s" rule); the real
+  derivation is the Go test.
 - New gate `hack/validate-tag-kinds.py` (CI), and `tests/oasgen-generator/` (run against an oasgen-provider
   checkout, see its README): the generated spec, and the real controller against a stub that follows Neutron's
   tag semantics. Not run against a live Neutron.

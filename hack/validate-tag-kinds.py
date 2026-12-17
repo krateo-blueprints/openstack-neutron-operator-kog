@@ -124,16 +124,31 @@ def check_policy(rd, docs):
     res = rd["spec"]["resource"]
     path = next(v["path"] for v in res["verbsDescription"] if v["action"] == "get")
     param = path.split("{")[1].split("}")[0]
+    # The generated CRD's plural is flect.Pluralize(lower(kind)) (oasgen-provider internal/tools/plurals), which
+    # leaves a kind already ending in "s" unchanged. Only that case is derivable here without the generator, and
+    # it is the only one these kinds are in (measured against render.CRDs by
+    # tests/oasgen-generator/neutron_tags_crd_names_test.go). Anything else is refused rather than guessed.
+    lower = kind.lower()
+    if not lower.endswith("s"):
+        return ["kind %s does not end in 's', so its CRD plural cannot be derived offline; run "
+                "tests/oasgen-generator/neutron_tags_crd_names_test.go and extend this rule" % kind]
+    plural = lower
     pol = None
     for d in docs:
         if d.get("kind") != "ValidatingAdmissionPolicy":
             continue
         rules = d["spec"].get("matchConstraints", {}).get("resourceRules", [])
-        if any(group in r.get("apiGroups", []) and kind.lower() in [x.lower() for x in r.get("resources", [])] for r in rules):
+        # A policy that names a plural/group the CRD does not have is ADMITTED and matches nothing, so the
+        # guard would be absent without an error. Match on the exact plural, not on "something like it".
+        if any(r.get("apiGroups") == [group] and r.get("resources") == [plural] for r in rules):
             pol = d
     if pol is None:
-        return ["no ValidatingAdmissionPolicy matches %s (one tag set needs one owner)" % kind]
+        return ["no ValidatingAdmissionPolicy has apiGroups [%s] and resources [%s], the generated CRD's group and "
+                "plural (one tag set needs one owner)" % (group, plural)]
     out = []
+    for r in pol["spec"]["matchConstraints"]["resourceRules"]:
+        if r.get("apiVersions") != ["*"]:
+            out.append("policy apiVersions is %s, not [\"*\"]: it must match every served version" % r.get("apiVersions"))
     exprs = [v.get("expression", "") for v in pol["spec"].get("validations", [])]
     if "object.metadata.name == object.spec.%s" % param not in exprs:
         out.append("policy does not require metadata.name == spec.%s" % param)
@@ -226,6 +241,24 @@ def selftest(rd, doc):
         pmut("no policy", lambda ds: [ds.remove(d) for d in vap(ds)])
         pmut("no name rule", lambda ds: [d["spec"]["validations"].pop(0) for d in vap(ds)])
         pmut("no immutability rule", lambda ds: [d["spec"]["validations"].pop(1) for d in vap(ds)])
+        def singular(ds):
+            for d in vap(ds):
+                for r in d["spec"]["matchConstraints"]["resourceRules"]:
+                    r["resources"] = [x[:-1] for x in r["resources"]]
+
+        def other_group(ds):
+            for d in vap(ds):
+                for r in d["spec"]["matchConstraints"]["resourceRules"]:
+                    r["apiGroups"] = ["network.example.com"]
+
+        def pinned_version(ds):
+            for d in vap(ds):
+                for r in d["spec"]["matchConstraints"]["resourceRules"]:
+                    r["apiVersions"] = ["v1alpha1"]
+
+        pmut("the singular resource name", singular)
+        pmut("another API group", other_group)
+        pmut("an apiVersions that is not *", pinned_version)
         pmut("no binding", lambda ds: [ds.remove(d) for d in ds[:] if d.get("kind") == "ValidatingAdmissionPolicyBinding"])
         pmut("a Warn-only binding", lambda ds: [d["spec"].update(validationActions=["Warn"]) for d in ds if d.get("kind") == "ValidatingAdmissionPolicyBinding"])
     return problems

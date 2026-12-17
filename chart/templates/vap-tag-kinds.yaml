@@ -10,8 +10,11 @@
 
   Needs ValidatingAdmissionPolicy (GA in Kubernetes 1.30). Disable with tagUniquenessPolicy.enabled=false on an
   older cluster. The resource name is the lowercased kind, which the generated CRD uses as its plural because
-  the kind already ends in "s" (flect keeps it); a kind overridden to one that does not end in "s" gets an
-  "s" appended here, which is only the common case of the same rule.
+  the kind already ends in "s" (flect keeps it): measured against the generator's own render.CRDs by
+  tests/oasgen-generator/neutron_tags_crd_names_test.go, and enforced offline by hack/validate-tag-kinds.py.
+  A policy naming a plural the CRD does not have is admitted and matches nothing. A kind overridden to one that
+  does not end in "s" gets an "s" appended here (the common case of flect's rule), and the offline gate refuses
+  it rather than guess, pointing at the Go test.
 */}}
 {{- if .Values.tagUniquenessPolicy.enabled }}
 {{- range $slug := list "network" "subnet" "router" }}
