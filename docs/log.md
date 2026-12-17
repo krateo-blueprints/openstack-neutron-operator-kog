@@ -11,6 +11,36 @@ timestamp: 2026-11-18T00:00:00Z
 
 Curated history of notable changes and decisions. Newest first.
 
+## Unreleased — native tags (0.3.0)
+
+New kinds `NeutronNetworkTags`, `NeutronSubnetTags` and `NeutronRouterTags` put real Neutron tags on a network,
+subnet or router and restore them when they drift (README, `docs/api.md#native-tags`). Neutron takes tags only
+through `PUT /v2.0/<resource>/{id}/tags` (replace-all): at `stable/2026.1` `neutron/extensions/tagging.py` makes
+the attribute `allow_post: False, allow_put: False` for every taggable resource except ports, so neither the
+resource's own `PUT` nor its `POST` can carry it. Each tag set is therefore a sub-resource kind of its own, and
+`NeutronNetwork`, `NeutronSubnet` and `NeutronRouter` are unchanged.
+
+- The tags array is declared `uniqueItems: true`, which rest-dynamic-controller compares as a set, so the order
+  Neutron returns is not drift and an added, removed or changed tag is. That needs **oasgen-provider >= 0.62.0**
+  (#617); the declared minimum in the README was 0.52.0.
+- The get verb carries a `notFoundBody` (`(.tags // []) | length == 0`): `GET .../tags` answers 200 with an empty
+  set for every existing resource, so without it a deleted CR never reads as gone and an emptied set never
+  reaches `create`.
+- **One owner per tag set, by construction.** A `ValidatingAdmissionPolicy` + binding per tag kind
+  (`chart/templates/vap-tag-kinds.yaml`) requires `metadata.name == spec.<resource>_id` and makes the id
+  immutable, so a second CR for one resource is an `AlreadyExists` instead of a ping-pong of PUTs, and deleting
+  one cannot clear the other's tags. Needs Kubernetes >= 1.30 (`tagUniquenessPolicy.enabled: false` turns it off);
+  `tagUniquenessPolicy.namespace` admits tag CRs in one namespace only, closing the cross-namespace gap that
+  remains otherwise.
+- The policy's resource, group and apiVersions are asserted equal to the CRD the generator produces
+  (`render.CRDs`: `neutronnetworktags.network.openstack.krateo.io`, served `v2-0`), with the singular, another
+  group and an unserved version as controls, because a policy naming a plural the CRD lacks is admitted and
+  matches nothing. CI checks the same offline (`hack/validate-tag-kinds.py`, the "ends in s" rule); the real
+  derivation is the Go test.
+- New gate `hack/validate-tag-kinds.py` (CI), and `tests/oasgen-generator/` (run against an oasgen-provider
+  checkout, see its README): the generated spec, and the real controller against a stub that follows Neutron's
+  tag semantics. Not run against a live Neutron.
+
 ## Unreleased — a pre-release channel
 
 `prerelease.yaml` (dispatch only) publishes a commit's chart to GHCR at `X.Y.Z-main.g<sha7>` (`-dev.g<sha7>` off
