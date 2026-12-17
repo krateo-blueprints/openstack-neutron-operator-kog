@@ -98,3 +98,34 @@ spec:
     namespace: krateo-system
   router_id: "<demo-router id from NeutronRouter status.router.id>"
   subnet_id: "<demo-subnet id from NeutronSubnet status.subnet.id>"
+---
+# Native Neutron tags on demo-net. Neutron takes tags only through PUT /v2.0/networks/{id}/tags,
+# which replaces the whole set, so this CR owns every tag of the network: one added or removed by hand
+# is restored, and deleting this CR removes them all. Order does not matter; the list must not be empty.
+# NeutronSubnetTags and NeutronRouterTags take subnet_id and router_id the same way.
+apiVersion: network.openstack.krateo.io/v1alpha1
+kind: NeutronNetworkTagsConfiguration
+metadata:
+  name: neutron-config-network-tags
+  namespace: krateo-system
+spec:
+  authentication:
+    bearer:
+      tokenRef:
+        name: neutron-token
+        namespace: krateo-system
+        key: token
+---
+apiVersion: network.openstack.krateo.io/v2-0
+kind: NeutronNetworkTags
+metadata:
+  name: demo-net-tags
+  namespace: krateo-system
+spec:
+  configurationRef:
+    name: neutron-config-network-tags
+    namespace: krateo-system
+  network_id: "<demo-net id from NeutronNetwork status.network.id>"
+  tags:
+    - env=prod
+    - team=blue

@@ -1,0 +1,11 @@
+{{- if .Values.restdefinitions.subnet_tags.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-subnet-tags
+  labels:
+    {{- include "openstack-neutron-operator-kog.labels" . | nindent 4 }}
+data:
+  subnet-tags.yaml: |
+{{ tpl (.Files.Get "assets/subnet-tags.yaml") . | indent 4 }}
+{{- end }}

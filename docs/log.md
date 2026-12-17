@@ -11,6 +11,25 @@ timestamp: 2026-11-18T00:00:00Z
 
 Curated history of notable changes and decisions. Newest first.
 
+## Unreleased — native tags (0.3.0)
+
+New kinds `NeutronNetworkTags`, `NeutronSubnetTags` and `NeutronRouterTags` put real Neutron tags on a network,
+subnet or router and restore them when they drift (README, `docs/api.md#native-tags`). Neutron takes tags only
+through `PUT /v2.0/<resource>/{id}/tags` (replace-all): at `stable/2026.1` `neutron/extensions/tagging.py` makes
+the attribute `allow_post: False, allow_put: False` for every taggable resource except ports, so neither the
+resource's own `PUT` nor its `POST` can carry it. Each tag set is therefore a sub-resource kind of its own, and
+`NeutronNetwork`, `NeutronSubnet` and `NeutronRouter` are unchanged.
+
+- The tags array is declared `uniqueItems: true`, which rest-dynamic-controller compares as a set, so the order
+  Neutron returns is not drift and an added, removed or changed tag is. That needs **oasgen-provider >= 0.62.0**
+  (#617); the declared minimum in the README was 0.52.0.
+- The get verb carries a `notFoundBody` (`(.tags // []) | length == 0`): `GET .../tags` answers 200 with an empty
+  set for every existing resource, so without it a deleted CR never reads as gone and an emptied set never
+  reaches `create`.
+- New gate `hack/validate-tag-kinds.py` (CI), and `tests/oasgen-generator/` (run against an oasgen-provider
+  checkout, see its README): the generated spec, and the real controller against a stub that follows Neutron's
+  tag semantics. Not run against a live Neutron.
+
 ## Unreleased — releases reach the helm index (0.2.1)
 
 `appVersion` is now the `CHART_VERSION` placeholder, stamped from the tag like `version`. It was a literal

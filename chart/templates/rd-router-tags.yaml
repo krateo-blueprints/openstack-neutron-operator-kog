@@ -1,0 +1,62 @@
+{{- if .Values.restdefinitions.router_tags.enabled }}
+apiVersion: ogen.krateo.io/v1alpha1
+kind: RestDefinition
+metadata:
+  name: {{ .Release.Name }}-router-tags
+  labels:
+    {{- include "openstack-neutron-operator-kog.labels" . | nindent 4 }}
+spec:
+  oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-router-tags/router-tags.yaml
+  resourceGroup: {{ .Values.restdefinitions.router_tags.resourceGroup }}
+  resource:
+    # The tag set of ONE router, as its own Kind: spec.router_id + spec.tags.
+    #
+    # Why a Kind of its own and not a `tags` field on NeutronRouter:
+    #   - Neutron does not take `tags` in the resource's PUT body, so an update verb on NeutronRouter could
+    #     never carry it (neutron/extensions/tagging.py TAG_ATTRIBUTE_MAP: allow_post False, allow_put False,
+    #     stable/2026.1), and
+    #   - it does not take them in the POST body either, for anything but ports (get_extended_resources:
+    #     only collection `ports` gets TAG_ATTRIBUTE_MAP_PORTS, whose `tags` has allow_post True).
+    # Tags are written ONLY by PUT /v2.0/routers/{router_id}/tags, which replaces the whole set
+    # (TaggingController.update_all -> TagPlugin.update_tags), so the sub-resource is the unit of drift.
+    #
+    # HOW IT RECONCILES. `get` is buildable from spec.router_id on the first reconcile (a path parameter is filled
+    # from the same-named spec field, and the self-referential mapping below keeps spec.router_id in the generated
+    # spec), so findby is never consulted. GET .../tags answers 200 for every existing router, an empty set
+    # included, so the notFoundBody predicate is what reports "absent":
+    #   - the set is empty -> absent -> `create` PUTs the desired tags;
+    #   - the set differs   -> drift -> `update` PUTs the desired tags (a multiset comparison, because the OAS
+    #     declares `uniqueItems: true` on tags: order is not drift; an extra or missing tag is);
+    #   - the router is gone  -> 404 -> absent, so a deleted router releases this CR's finalizer.
+    # `delete` is DELETE .../tags, which removes every tag of the router; the CR owns the whole set.
+    kind: {{ .Values.restdefinitions.router_tags.resourceKind }}
+    additionalStatusFields:
+      - tags
+    verbsDescription:
+      - action: create
+        method: PUT
+        path: /v2.0/routers/{router_id}/tags
+        requestFieldMapping:
+          - inPath: router_id
+            inCustomResource: spec.router_id
+      - action: get
+        method: GET
+        path: /v2.0/routers/{router_id}/tags
+        requestFieldMapping:
+          - inPath: router_id
+            inCustomResource: spec.router_id
+        notFoundBody:
+          inline: '(.tags // []) | length == 0'
+      - action: update
+        method: PUT
+        path: /v2.0/routers/{router_id}/tags
+        requestFieldMapping:
+          - inPath: router_id
+            inCustomResource: spec.router_id
+      - action: delete
+        method: DELETE
+        path: /v2.0/routers/{router_id}/tags
+        requestFieldMapping:
+          - inPath: router_id
+            inCustomResource: spec.router_id
+{{- end }}

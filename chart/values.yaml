@@ -23,6 +23,24 @@ restdefinitions:
     enabled: true
     resourceGroup: network.openstack.krateo.io
     resourceKind: NeutronRouterInterface
+  # The tag set of one network (PUT /v2.0/networks/{network_id}/tags). Its own Kind because Neutron takes tags
+  # only through that sub-resource; spec.network_id + spec.tags.
+  network_tags:
+    enabled: true
+    resourceGroup: network.openstack.krateo.io
+    resourceKind: NeutronNetworkTags
+  # The tag set of one subnet (PUT /v2.0/subnets/{subnet_id}/tags). Its own Kind because Neutron takes tags
+  # only through that sub-resource; spec.subnet_id + spec.tags.
+  subnet_tags:
+    enabled: true
+    resourceGroup: network.openstack.krateo.io
+    resourceKind: NeutronSubnetTags
+  # The tag set of one router (PUT /v2.0/routers/{router_id}/tags). Its own Kind because Neutron takes tags
+  # only through that sub-resource; spec.router_id + spec.tags.
+  router_tags:
+    enabled: true
+    resourceGroup: network.openstack.krateo.io
+    resourceKind: NeutronRouterTags
   port:
     enabled: true
     resourceGroup: network.openstack.krateo.io

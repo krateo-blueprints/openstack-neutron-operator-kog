@@ -96,6 +96,72 @@
             }
           }
         },
+        "network_tags": {
+          "type": "object",
+          "description": "The tag set of one Neutron network (GET, PUT and DELETE /v2.0/networks/{network_id}/tags). Neutron takes tags only through this sub-resource, so it is its own Kind: spec.network_id + spec.tags.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Generate the RestDefinition (and CRD) for Neutron network tags.",
+              "default": true
+            },
+            "resourceGroup": {
+              "type": "string",
+              "description": "Kubernetes API group for the generated CRD (GVK = <resourceGroup>/v2-0, derived by oasgen-provider from the OAS info.version 2.0; the <Kind>Configuration is v1alpha1).",
+              "default": "network.openstack.krateo.io"
+            },
+            "resourceKind": {
+              "type": "string",
+              "description": "Generated CRD Kind. Prefixed Neutron* for consistency with the other Kinds of this group.",
+              "minLength": 1,
+              "default": "NeutronNetworkTags"
+            }
+          }
+        },
+        "subnet_tags": {
+          "type": "object",
+          "description": "The tag set of one Neutron subnet (GET, PUT and DELETE /v2.0/subnets/{subnet_id}/tags). Neutron takes tags only through this sub-resource, so it is its own Kind: spec.subnet_id + spec.tags.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Generate the RestDefinition (and CRD) for Neutron subnet tags.",
+              "default": true
+            },
+            "resourceGroup": {
+              "type": "string",
+              "description": "Kubernetes API group for the generated CRD (GVK = <resourceGroup>/v2-0, derived by oasgen-provider from the OAS info.version 2.0; the <Kind>Configuration is v1alpha1).",
+              "default": "network.openstack.krateo.io"
+            },
+            "resourceKind": {
+              "type": "string",
+              "description": "Generated CRD Kind. Prefixed Neutron* for consistency with the other Kinds of this group.",
+              "minLength": 1,
+              "default": "NeutronSubnetTags"
+            }
+          }
+        },
+        "router_tags": {
+          "type": "object",
+          "description": "The tag set of one Neutron router (GET, PUT and DELETE /v2.0/routers/{router_id}/tags). Neutron takes tags only through this sub-resource, so it is its own Kind: spec.router_id + spec.tags.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Generate the RestDefinition (and CRD) for Neutron router tags.",
+              "default": true
+            },
+            "resourceGroup": {
+              "type": "string",
+              "description": "Kubernetes API group for the generated CRD (GVK = <resourceGroup>/v2-0, derived by oasgen-provider from the OAS info.version 2.0; the <Kind>Configuration is v1alpha1).",
+              "default": "network.openstack.krateo.io"
+            },
+            "resourceKind": {
+              "type": "string",
+              "description": "Generated CRD Kind. Prefixed Neutron* for consistency with the other Kinds of this group.",
+              "minLength": 1,
+              "default": "NeutronRouterTags"
+            }
+          }
+        },
         "port": {
           "type": "object",
           "description": "Neutron ports (/v2.0/ports).",

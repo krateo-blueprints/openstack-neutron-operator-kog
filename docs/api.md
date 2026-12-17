@@ -27,7 +27,7 @@ metadata:
 spec:
   chart:
     url: oci://ghcr.io/krateo-blueprints/charts/openstack-neutron-operator-kog
-    version: "0.2.1"
+    version: "0.3.0"
 ```
 
 In the repository `spec.chart.version` is the `CHART_VERSION` placeholder. The release workflow
@@ -48,11 +48,11 @@ stamps it from the git tag and ships the stamped file inside the chart package; 
 Applying the CompositionDefinition makes Krateo generate a Composition CRD via `crdgen`:
 
 - **group** = `composition.krateo.io`
-- **version** = chart version `0.2.1` → `v0-2-1`
+- **version** = chart version `0.3.0` → `v0-3-0`
 - **Kind** = PascalCase of the definition name (hyphens removed):
   `openstack-neutron-operator-kog` → `OpenstackNeutronOperatorKog`
 
-So the Composition CR is `composition.krateo.io/v0-2-1`, Kind `OpenstackNeutronOperatorKog`. Its
+So the Composition CR is `composition.krateo.io/v0-3-0`, Kind `OpenstackNeutronOperatorKog`. Its
 `spec` mirrors the chart values (see [configuration.md](configuration.md)); see
 [`examples/neutron-operator/composition.yaml`](../examples/neutron-operator/composition.yaml) for a complete instance. Creating this CR
 installs the operator layer (auth-bridge + RestDefinitions); it does not create any Neutron object.
@@ -79,6 +79,9 @@ rejects with "no matches for kind".
 | `NeutronSecurityGroup` | `/v2.0/security-groups` | create / get / update / delete | `security_group` |
 | `NeutronSecurityGroupRule` | `/v2.0/security-group-rules` | create / get / delete (immutable) | `security_group_rule` |
 | `NeutronFloatingIP` | `/v2.0/floatingips` | create / get / update / delete | `floatingip` |
+| `NeutronNetworkTags` | `/v2.0/networks/{network_id}/tags` | create / get / update / delete | none — flat `spec.network_id` + `spec.tags` |
+| `NeutronSubnetTags` | `/v2.0/subnets/{subnet_id}/tags` | create / get / update / delete | none — flat `spec.subnet_id` + `spec.tags` |
+| `NeutronRouterTags` | `/v2.0/routers/{router_id}/tags` | create / get / update / delete | none — flat `spec.router_id` + `spec.tags` |
 
 ### Envelope-shaped spec and status
 
@@ -252,6 +255,55 @@ Status after an attach:
 Detaching with `remove_router_interface` answers `404` when the router, the subnet or the attachment
 is already gone; the controller treats a `404` on delete as success. A `409` (a floating IP or an
 extra route still uses the subnet) is retried until the blocker is removed.
+
+### Native tags
+
+`NeutronNetworkTags`, `NeutronSubnetTags` and `NeutronRouterTags` put real Neutron tags on a network, subnet
+or router: the strings show up in `openstack network show`, in the resource's `tags` attribute and in
+Neutron's `?tags=`, `?tags-any=`, `?not-tags=` filters.
+
+```yaml
+apiVersion: network.openstack.krateo.io/v2-0
+kind: NeutronNetworkTags
+metadata:
+  name: demo-net-tags
+  namespace: krateo-system
+spec:
+  configurationRef:
+    name: neutron-config-network-tags
+    namespace: krateo-system
+  network_id: "<demo-net id from NeutronNetwork status.network.id>"
+  tags:
+    - env=prod
+    - team=blue
+```
+
+| Verb | Call | Body |
+|------|------|------|
+| get | `GET /v2.0/networks/{network_id}/tags` | — |
+| create, update | `PUT /v2.0/networks/{network_id}/tags` | `{"tags": ["env=prod", "team=blue"]}` |
+| delete | `DELETE /v2.0/networks/{network_id}/tags` | — |
+
+- **Why a kind of its own.** Neutron does not take `tags` in a network's, subnet's or router's own `PUT` body,
+  and does not take it in the `POST` body either: at `stable/2026.1` `neutron/extensions/tagging.py` declares
+  the attribute `allow_post: False, allow_put: False` for every taggable resource except ports
+  (`TAG_ATTRIBUTE_MAP`, `TAG_ATTRIBUTE_MAP_PORTS`). The tag set is written only through the sub-resource, which
+  replaces the whole set. The existing `NeutronNetwork`, `NeutronSubnet` and `NeutronRouter` kinds are
+  unchanged.
+- **The CR owns the whole set.** `PUT` replaces, so a tag added by hand is removed on the next reconcile, a
+  removed one is put back, and a changed value is restored. Deleting the CR removes every tag of the resource.
+  Several CRs for one resource would fight over the set: write one.
+- **Order is not drift.** `spec.tags` is declared `uniqueItems: true`, which the generated CRD turns into a
+  set and which the controller compares as a set (oasgen-provider >= 0.62.0). A duplicate is refused at
+  admission.
+- **`tags` is required and non-empty** (`minItems: 1`, at most 50 of at most 255 characters, Neutron's own
+  limits). An empty set reads as absent, which is how a set emptied out of band is seen and recreated, and
+  how a deleted CR is seen to be gone. To have no tags, do not create the CR.
+- **Order of creation.** `spec.<resource>_id` is the parent's id. Take it from the parent's status
+  (`status.network.id`, `status.subnet.id`, `status.router.id`); while the parent does not exist the call is a
+  404 and the CR waits.
+- **Other resources.** Ports, security groups and floating IPs are taggable in Neutron too and have no tag
+  kind yet.
 
 ### `<Kind>Configuration` CRDs
 

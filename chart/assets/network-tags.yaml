@@ -1,0 +1,113 @@
+openapi: 3.0.3
+info:
+  title: OpenStack Networking (Neutron) v2.0 - Networks tags (KOG-friendly subset)
+  description: |
+    Hand-crafted OpenAPI 3.0 subset of the Neutron v2.0 tag API for one network: the whole tag set
+    of a network, replaced in one call.
+
+      - GET    /v2.0/networks/{network_id}/tags   ("Get tags")
+      - PUT    /v2.0/networks/{network_id}/tags   ("Replace all tags")
+      - DELETE /v2.0/networks/{network_id}/tags   ("Remove all tags")
+
+    Neutron does not accept `tags` in the network's own PUT body (the attribute is read-only on
+    the resource, neutron/extensions/tagging.py TAG_ATTRIBUTE_MAP, stable/2026.1) and does not accept it
+    in the POST body for this resource either (only ports take tags at creation). The tag set is a
+    sub-resource, so it is its own Kind. The CR is flat: spec.network_id (the network id, a path
+    parameter) and spec.tags.
+
+    A tag is a bare string, by convention `key=value`. Neutron validates each as a string of at most 255
+    characters, requires them unique, and allows at most 50 per resource (neutron/extensions/tagging.py
+    MAX_TAG_LEN, MAX_TAGS_COUNT, validate_tags). `uniqueItems: true` is declared on purpose: rest-dynamic-controller
+    compares an array declared that way as a multiset (oasgen-provider 0.62.0, #617), so the order Neutron
+    returns the tags in is not drift, and crdgen turns it into `x-kubernetes-list-type: set`, so a duplicate
+    is refused at admission instead of by Neutron.
+
+    The response is a bare {"tags": [...]} with no id. The tag set always exists while the network does
+    (an empty set answers 200), so the RestDefinition's get verb reports "absent" with a notFoundBody
+    predicate on an empty set. That is what lets a deleted CR (DELETE .../tags) be observed as gone, and
+    what makes `create` fire for a network whose tags were all removed out of band.
+
+    No `security` requirement is declared. Neither oasgen-provider nor rest-dynamic-controller reads
+    security requirements -- only securitySchemes, which is what generates the <Kind>Configuration CRD.
+    The auth-bridge injects the real X-Auth-Token on every call.
+  version: "2.0"
+servers:
+  - url: {{ include "openstack-neutron-operator-kog.authBridgeUrl" . }}
+    description: In-cluster Keystone-auth proxy in front of Neutron
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    # Request body of the replace-all PUT, and the response of GET and PUT.
+    NetworkTagsRequest:
+      type: object
+      required:
+        - tags
+      properties:
+        tags:
+          type: array
+          description: |
+            The complete tag set of the network, each a bare string, by convention key=value. The
+            set is REPLACED: tags not listed here are removed. Must not be empty (delete the CR to
+            remove every tag).
+          uniqueItems: true
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 255
+    NetworkTagsResponse:
+      type: object
+      properties:
+        tags:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+paths:
+  /v2.0/networks/{network_id}/tags:
+    parameters:
+      - name: network_id
+        in: path
+        required: true
+        description: The ID of the network.
+        schema:
+          type: string
+    get:
+      operationId: getNetworkTags
+      summary: Get the tags of a network
+      tags: [v2.0/networks]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetworkTagsResponse'
+    put:
+      operationId: replaceNetworkTags
+      summary: Replace all tags of a network
+      tags: [v2.0/networks]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NetworkTagsRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetworkTagsResponse'
+    delete:
+      operationId: deleteNetworkTags
+      summary: Remove all tags of a network
+      tags: [v2.0/networks]
+      responses:
+        '204':
+          description: Deleted
