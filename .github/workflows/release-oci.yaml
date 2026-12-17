@@ -97,7 +97,7 @@ jobs:
   # PACKAGES_TOKEN, an org-wide write token. A manual run defaults to dry_run.
   release-oci:
     needs: preflight
-    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@ce0789323d6a51a9928d574b420a0e57385c1498 # 2.3.2
+    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@5da099340d33853b376b04f97f31dc27730fac41 # 3.5.1
     permissions:
       contents: read
       packages: write
