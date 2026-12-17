@@ -26,6 +26,12 @@ resource's own `PUT` nor its `POST` can carry it. Each tag set is therefore a su
 - The get verb carries a `notFoundBody` (`(.tags // []) | length == 0`): `GET .../tags` answers 200 with an empty
   set for every existing resource, so without it a deleted CR never reads as gone and an emptied set never
   reaches `create`.
+- **One owner per tag set, by construction.** A `ValidatingAdmissionPolicy` + binding per tag kind
+  (`chart/templates/vap-tag-kinds.yaml`) requires `metadata.name == spec.<resource>_id` and makes the id
+  immutable, so a second CR for one resource is an `AlreadyExists` instead of a ping-pong of PUTs, and deleting
+  one cannot clear the other's tags. Needs Kubernetes >= 1.30 (`tagUniquenessPolicy.enabled: false` turns it off);
+  `tagUniquenessPolicy.namespace` admits tag CRs in one namespace only, closing the cross-namespace gap that
+  remains otherwise.
 - New gate `hack/validate-tag-kinds.py` (CI), and `tests/oasgen-generator/` (run against an oasgen-provider
   checkout, see its README): the generated spec, and the real controller against a stub that follows Neutron's
   tag semantics. Not run against a live Neutron.

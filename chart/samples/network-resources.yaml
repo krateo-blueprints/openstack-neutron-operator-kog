@@ -119,7 +119,9 @@ spec:
 apiVersion: network.openstack.krateo.io/v2-0
 kind: NeutronNetworkTags
 metadata:
-  name: demo-net-tags
+  # The name must equal spec.network_id (a ValidatingAdmissionPolicy enforces it, so that a network has one tag
+  # set and one owner): put the network's id here too.
+  name: "<demo-net id from NeutronNetwork status.network.id>"
   namespace: krateo-system
 spec:
   configurationRef:

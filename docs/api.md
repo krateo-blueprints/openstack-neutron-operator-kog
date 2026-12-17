@@ -266,7 +266,7 @@ Neutron's `?tags=`, `?tags-any=`, `?not-tags=` filters.
 apiVersion: network.openstack.krateo.io/v2-0
 kind: NeutronNetworkTags
 metadata:
-  name: demo-net-tags
+  name: "<demo-net id>"   # must equal spec.network_id: see "One CR per resource" below
   namespace: krateo-system
 spec:
   configurationRef:
@@ -292,7 +292,20 @@ spec:
   unchanged.
 - **The CR owns the whole set.** `PUT` replaces, so a tag added by hand is removed on the next reconcile, a
   removed one is put back, and a changed value is restored. Deleting the CR removes every tag of the resource.
-  Several CRs for one resource would fight over the set: write one.
+- **One CR per resource, by construction.** Two CRs for one resource would overwrite each other's set on every
+  resync, and deleting either would clear the tags the other wants. The chart therefore ships a
+  `ValidatingAdmissionPolicy` and binding per tag kind (`templates/vap-tag-kinds.yaml`) that, on CREATE and
+  UPDATE, requires **`metadata.name` to equal `spec.<resource>_id`** and makes the id **immutable**. Neutron ids
+  are lowercase UUIDs, which are valid object names, so a second CR for the same resource in the same
+  namespace is an `AlreadyExists`, and a CR cannot be re-pointed. The refusal names the rule. It needs
+  **Kubernetes >= 1.30** (`ValidatingAdmissionPolicy` is GA there); set `tagUniquenessPolicy.enabled: false`
+  on an older cluster, which turns the guard off.
+  **The remaining gap:** the name is unique per namespace, so two CRs in *different* namespaces can still
+  target one resource. A CR's `spec.configurationRef` names its Configuration, namespace included, so the
+  Configuration does not tie a CR to a namespace and nothing limits this by itself. Set
+  `tagUniquenessPolicy.namespace` to admit tag CRs in that one namespace only, which closes it; the default
+  (empty) does not. Nothing here stops someone from changing a tag set by hand in OpenStack, which the CR
+  restores on the next resync.
 - **Order is not drift.** `spec.tags` is declared `uniqueItems: true`, which the generated CRD turns into a
   set and which the controller compares as a set (oasgen-provider >= 0.62.0). A duplicate is refused at
   admission.

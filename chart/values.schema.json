@@ -252,6 +252,22 @@
         }
       }
     },
+    "tagUniquenessPolicy": {
+      "type": "object",
+      "description": "One tag set, one owner: a ValidatingAdmissionPolicy (Kubernetes >= 1.30) requiring a Neutron*Tags CR's metadata.name to equal its spec.<resource>_id, with that id immutable.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Render the policies. Turn off on a cluster older than 1.30.",
+          "default": true
+        },
+        "namespace": {
+          "type": "string",
+          "description": "When set, tag CRs are admitted only in this namespace. Empty allows any.",
+          "default": ""
+        }
+      }
+    },
     "authBridge": {
       "type": "object",
       "description": "Stateless openstacksdk reverse proxy. It authenticates with a clouds.yaml, discovers the Neutron endpoint from the Keystone catalog, and injects a fresh X-Auth-Token on every request the rest-dynamic-controller makes.",

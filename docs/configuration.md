@@ -41,6 +41,13 @@ The resource blocks and their default Kinds:
 | `subnet_tags` | `/v2.0/subnets/{subnet_id}/tags` | `NeutronSubnetTags` |
 | `router_tags` | `/v2.0/routers/{router_id}/tags` | `NeutronRouterTags` |
 
+## `tagUniquenessPolicy`
+
+| Value | Default | Meaning |
+|-------|---------|---------|
+| `tagUniquenessPolicy.enabled` | `true` | Render a `ValidatingAdmissionPolicy` and binding per enabled tag kind: `metadata.name` must equal `spec.<resource>_id`, and that id is immutable, so a resource has one owner of its tag set. Needs Kubernetes >= 1.30. |
+| `tagUniquenessPolicy.namespace` | `""` | When set, tag CRs are admitted only in this namespace, which also stops one resource being tagged from two namespaces. |
+
 Example — install only networks and subnets:
 
 ```yaml

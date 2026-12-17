@@ -38,7 +38,10 @@ filter (`?tags=`, `?tags-any=`), not an annotation. Neutron takes them only thro
 `PUT /v2.0/<resource>/{id}/tags`, so each taggable resource has a companion `Neutron<Resource>Tags` kind:
 `spec.<resource>_id` (the id, for example `status.network.id`) and `spec.tags` (a set of bare strings, by
 convention `key=value`). The CR owns the whole set: a tag added or removed out of band, or a changed value, is
-drift and is restored, and deleting the CR removes every tag. See [docs/api.md](docs/api.md#native-tags).
+drift and is restored, and deleting the CR removes every tag. A tag CR must be **named after the id it tags**
+(`metadata.name == spec.<resource>_id`, immutable), enforced by a `ValidatingAdmissionPolicy` the chart ships, so a
+resource has one owner of its tag set: this needs **Kubernetes >= 1.30**, or `tagUniquenessPolicy.enabled: false`.
+See [docs/api.md](docs/api.md#native-tags).
 
 Every resource payload is envelope-wrapped (`{network:{…}}`, `{subnet:{…}}`, …), so each Kind is prefixed
 `Neutron*` to avoid the crdgen Kind-vs-property collision. (The router-interface actions are not
@@ -58,6 +61,9 @@ the tag kinds rely on a `uniqueItems: true` array being compared as a set (0.62.
 Neutron returns tags in is not drift.
 CI reads this minimum (`hack/validate-findby-identifiers.py`), so keep it the one place the version
 is stated.
+
+The tag kinds' one-owner guard is a `ValidatingAdmissionPolicy`, so the cluster must be **Kubernetes >= 1.30**
+(GA there); on an older one install with `--set tagUniquenessPolicy.enabled=false`.
 
 Prerequisite — the Krateo KOG provider in the cluster:
 

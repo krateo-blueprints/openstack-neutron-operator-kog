@@ -19,6 +19,12 @@ path ending `/tags`; the update body has a top-level `tags` array with `uniqueIt
 `minItems: 1` (an empty set is what notFoundBody calls absent, so an empty spec could never converge); the get
 declares a notFoundBody; every verb maps its path parameter from `spec.<param>`.
 
+It also requires the one-owner policy: each enabled tag kind has a ValidatingAdmissionPolicy that refuses a CR
+whose metadata.name differs from spec.<resource>_id and makes that id immutable, and a Binding that Denies. Each
+kind owns the WHOLE tag set, so two CRs for one resource overwrite each other on every resync and deleting either
+clears the other's tags; naming the CR after the id turns a second CR into an AlreadyExists. Render with
+tagUniquenessPolicy.enabled=false to skip it (clusters older than 1.30).
+
 It self-tests first, one mutation per rule, each of which must be refused, and the unmutated copy must be
 accepted. Exit 1 on a violation, a failed self-test, or when no tag kind was rendered at all (a gate with no
 input must not pass).
@@ -111,6 +117,42 @@ def check(rd, doc):
     return out
 
 
+def check_policy(rd, docs):
+    """Violations of the one-owner policy for one tag kind."""
+    kind = rd["spec"]["resource"]["kind"]
+    group = rd["spec"]["resourceGroup"]
+    res = rd["spec"]["resource"]
+    path = next(v["path"] for v in res["verbsDescription"] if v["action"] == "get")
+    param = path.split("{")[1].split("}")[0]
+    pol = None
+    for d in docs:
+        if d.get("kind") != "ValidatingAdmissionPolicy":
+            continue
+        rules = d["spec"].get("matchConstraints", {}).get("resourceRules", [])
+        if any(group in r.get("apiGroups", []) and kind.lower() in [x.lower() for x in r.get("resources", [])] for r in rules):
+            pol = d
+    if pol is None:
+        return ["no ValidatingAdmissionPolicy matches %s (one tag set needs one owner)" % kind]
+    out = []
+    exprs = [v.get("expression", "") for v in pol["spec"].get("validations", [])]
+    if "object.metadata.name == object.spec.%s" % param not in exprs:
+        out.append("policy does not require metadata.name == spec.%s" % param)
+    if not any("oldObject" in e and "spec.%s" % param in e for e in exprs):
+        out.append("policy does not make spec.%s immutable" % param)
+    ops = {o for r in pol["spec"]["matchConstraints"]["resourceRules"] for o in r.get("operations", [])}
+    if not {"CREATE", "UPDATE"} <= ops:
+        out.append("policy does not cover CREATE and UPDATE (got %s)" % sorted(ops))
+    if pol["spec"].get("failurePolicy") != "Fail":
+        out.append("policy failurePolicy is not Fail")
+    name = pol["metadata"]["name"]
+    bind = [d for d in docs if d.get("kind") == "ValidatingAdmissionPolicyBinding" and d["spec"].get("policyName") == name]
+    if not bind:
+        out.append("policy %s has no binding" % name)
+    elif "Deny" not in bind[0]["spec"].get("validationActions", []):
+        out.append("binding does not Deny")
+    return out
+
+
 def load(chart):
     docs = render(chart)
     cms = {d["metadata"]["name"]: d for d in docs if d.get("kind") == "ConfigMap"}
@@ -124,6 +166,7 @@ def load(chart):
         _, _, rest = d["spec"]["oasPath"].partition("configmap://")
         ns, name, key = rest.split("/")
         found.append((d, yaml.safe_load(cms[name]["data"][key])))
+    load.docs = docs
     return found
 
 
@@ -168,6 +211,23 @@ def selftest(rd, doc):
     mutate("notFoundBody removed", drop_nfb)
     mutate("the delete verb's path mapping removed", drop_mapping)
     mutate("the delete verb removed", drop_delete)
+
+    docs = getattr(load, "docs", [])
+    if docs and not check_policy(rd, docs):
+        def pmut(label, fn):
+            ds = copy.deepcopy(docs)
+            fn(ds)
+            if not check_policy(rd, ds):
+                problems.append("the policy check accepted %s" % label)
+
+        def vap(ds):
+            return [d for d in ds if d.get("kind") == "ValidatingAdmissionPolicy"]
+
+        pmut("no policy", lambda ds: [ds.remove(d) for d in vap(ds)])
+        pmut("no name rule", lambda ds: [d["spec"]["validations"].pop(0) for d in vap(ds)])
+        pmut("no immutability rule", lambda ds: [d["spec"]["validations"].pop(1) for d in vap(ds)])
+        pmut("no binding", lambda ds: [ds.remove(d) for d in ds[:] if d.get("kind") == "ValidatingAdmissionPolicyBinding"])
+        pmut("a Warn-only binding", lambda ds: [d["spec"].update(validationActions=["Warn"]) for d in ds if d.get("kind") == "ValidatingAdmissionPolicyBinding"])
     return problems
 
 
@@ -182,16 +242,22 @@ def main(chart):
             print("FAIL self-test: " + p)
         return 1
     bad = 0
+    docs = load.docs
+    policy_on = any(d.get("kind") == "ValidatingAdmissionPolicy" for d in docs)
+    if not policy_on:
+        print("note  no ValidatingAdmissionPolicy rendered (tagUniquenessPolicy.enabled=false): one-owner NOT enforced")
     for rd, doc in found:
         kind = rd["spec"]["resource"]["kind"]
         v = check(rd, doc)
+        if policy_on:
+            v += check_policy(rd, docs)
         if v:
             bad += 1
             for m in v:
                 print("FAIL %s: %s" % (kind, m))
         else:
             print("ok    %s" % kind)
-    print("checked %d tag kind(s); self-test passed (5 mutations refused, pristine accepted)" % len(found))
+    print("checked %d tag kind(s); self-test passed (every mutation refused, pristine accepted)" % len(found))
     return 1 if bad else 0
 
 

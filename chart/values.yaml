@@ -58,6 +58,16 @@ restdefinitions:
     resourceGroup: network.openstack.krateo.io
     resourceKind: NeutronFloatingIP
 
+# One tag set, one owner. A Neutron*Tags CR owns the whole tag set of its resource, so two CRs for one
+# resource would overwrite each other on every resync. With this on, a ValidatingAdmissionPolicy (Kubernetes
+# >= 1.30) requires metadata.name == spec.<resource>_id and makes that id immutable: a second CR for the same
+# resource in the same namespace is AlreadyExists. Turn it off on an older cluster.
+tagUniquenessPolicy:
+  enabled: true
+  # Optional. When set, tag CRs are only admitted in this namespace, which closes the remaining gap (the same
+  # resource tagged from two namespaces). Empty allows any namespace.
+  namespace: ""
+
 # auth-bridge: a stateless Keystone-auth reverse proxy (openstacksdk). It
 # auto-refreshes the token and works in-cluster (no public-DNS resolver trap).
 # The generated controller's plain-HTTP calls go here; the proxy injects a fresh
