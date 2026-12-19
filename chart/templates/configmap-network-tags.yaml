@@ -1,0 +1,11 @@
+{{- if .Values.restdefinitions.network_tags.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-network-tags
+  labels:
+    {{- include "openstack-neutron-operator-kog.labels" . | nindent 4 }}
+data:
+  network-tags.yaml: |
+{{ tpl (.Files.Get "assets/network-tags.yaml") . | indent 4 }}
+{{- end }}

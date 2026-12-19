@@ -23,6 +23,24 @@ restdefinitions:
     enabled: true
     resourceGroup: network.openstack.krateo.io
     resourceKind: NeutronRouterInterface
+  # The tag set of one network (PUT /v2.0/networks/{network_id}/tags). Its own Kind because Neutron takes tags
+  # only through that sub-resource; spec.network_id + spec.tags.
+  network_tags:
+    enabled: true
+    resourceGroup: network.openstack.krateo.io
+    resourceKind: NeutronNetworkTags
+  # The tag set of one subnet (PUT /v2.0/subnets/{subnet_id}/tags). Its own Kind because Neutron takes tags
+  # only through that sub-resource; spec.subnet_id + spec.tags.
+  subnet_tags:
+    enabled: true
+    resourceGroup: network.openstack.krateo.io
+    resourceKind: NeutronSubnetTags
+  # The tag set of one router (PUT /v2.0/routers/{router_id}/tags). Its own Kind because Neutron takes tags
+  # only through that sub-resource; spec.router_id + spec.tags.
+  router_tags:
+    enabled: true
+    resourceGroup: network.openstack.krateo.io
+    resourceKind: NeutronRouterTags
   port:
     enabled: true
     resourceGroup: network.openstack.krateo.io
@@ -39,6 +57,16 @@ restdefinitions:
     enabled: true
     resourceGroup: network.openstack.krateo.io
     resourceKind: NeutronFloatingIP
+
+# One tag set, one owner. A Neutron*Tags CR owns the whole tag set of its resource, so two CRs for one
+# resource would overwrite each other on every resync. With this on, a ValidatingAdmissionPolicy (Kubernetes
+# >= 1.30) requires metadata.name == spec.<resource>_id and makes that id immutable: a second CR for the same
+# resource in the same namespace is AlreadyExists. Turn it off on an older cluster.
+tagUniquenessPolicy:
+  enabled: true
+  # Optional. When set, tag CRs are only admitted in this namespace, which closes the remaining gap (the same
+  # resource tagged from two namespaces). Empty allows any namespace.
+  namespace: ""
 
 # auth-bridge: a stateless Keystone-auth reverse proxy (openstacksdk). It
 # auto-refreshes the token and works in-cluster (no public-DNS resolver trap).

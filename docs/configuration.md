@@ -25,7 +25,7 @@ eight resources:
 | `resourceGroup` | string | `network.openstack.krateo.io` | Kubernetes API group for the generated CRD (GVK = `<resourceGroup>/v2-0`, the version oasgen-provider derives from the OAS `info.version` "2.0"; each `<Kind>Configuration` is `v1alpha1`). |
 | `resourceKind` | string | `Neutron<Resource>` | Generated CRD Kind. Prefixed `Neutron*` to avoid the crdgen Kind-vs-envelope-property collision. |
 
-The eight resource blocks and their default Kinds:
+The resource blocks and their default Kinds:
 
 | Block | Neutron API | Default `resourceKind` |
 |-------|-------------|------------------------|
@@ -37,6 +37,16 @@ The eight resource blocks and their default Kinds:
 | `security_group` | `/v2.0/security-groups` | `NeutronSecurityGroup` |
 | `security_group_rule` | `/v2.0/security-group-rules` | `NeutronSecurityGroupRule` |
 | `floatingip` | `/v2.0/floatingips` | `NeutronFloatingIP` |
+| `network_tags` | `/v2.0/networks/{network_id}/tags` | `NeutronNetworkTags` |
+| `subnet_tags` | `/v2.0/subnets/{subnet_id}/tags` | `NeutronSubnetTags` |
+| `router_tags` | `/v2.0/routers/{router_id}/tags` | `NeutronRouterTags` |
+
+## `tagUniquenessPolicy`
+
+| Value | Default | Meaning |
+|-------|---------|---------|
+| `tagUniquenessPolicy.enabled` | `true` | Render a `ValidatingAdmissionPolicy` and binding per enabled tag kind: `metadata.name` must equal `spec.<resource>_id`, and that id is immutable, so a resource has one owner of its tag set. Needs Kubernetes >= 1.30. |
+| `tagUniquenessPolicy.namespace` | `""` | When set, tag CRs are admitted only in this namespace, which also stops one resource being tagged from two namespaces. |
 
 Example — install only networks and subnets:
 

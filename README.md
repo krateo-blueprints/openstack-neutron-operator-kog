@@ -25,12 +25,23 @@ object.
 | `NeutronSecurityGroup` | `/v2.0/security-groups` | create / get / update / delete |
 | `NeutronSecurityGroupRule` | `/v2.0/security-group-rules` | create / get / delete (immutable) |
 | `NeutronFloatingIP` | `/v2.0/floatingips` | create / get / update / delete |
+| `NeutronNetworkTags` · `NeutronSubnetTags` · `NeutronRouterTags` | `/v2.0/{networks,subnets,routers}/{id}/tags` | create / get / update / delete (the whole tag set) |
 
 `NeutronNetwork` and `NeutronSubnet` can declare an OpenStack **external (provider) network**:
 `router:external`, `provider:network_type`, `provider:physical_network`, `provider:segmentation_id`, and on
 the subnet `gateway_ip` and `allocation_pools`. These need an admin-scoped `clouds.yaml`, and the
 `provider:*` attributes are create-only — see [docs/api.md](docs/api.md#external-provider-networks) and
 [`chart/samples/external-network.yaml`](chart/samples/external-network.yaml).
+
+**Native tags.** Tags are real Neutron tags, visible to `openstack network show` and to every Neutron
+filter (`?tags=`, `?tags-any=`), not an annotation. Neutron takes them only through
+`PUT /v2.0/<resource>/{id}/tags`, so each taggable resource has a companion `Neutron<Resource>Tags` kind:
+`spec.<resource>_id` (the id, for example `status.network.id`) and `spec.tags` (a set of bare strings, by
+convention `key=value`). The CR owns the whole set: a tag added or removed out of band, or a changed value, is
+drift and is restored, and deleting the CR removes every tag. A tag CR must be **named after the id it tags**
+(`metadata.name == spec.<resource>_id`, immutable), enforced by a `ValidatingAdmissionPolicy` the chart ships, so a
+resource has one owner of its tag set: this needs **Kubernetes >= 1.30**, or `tagUniquenessPolicy.enabled: false`.
+See [docs/api.md](docs/api.md#native-tags).
 
 Every resource payload is envelope-wrapped (`{network:{…}}`, `{subnet:{…}}`, …), so each Kind is prefixed
 `Neutron*` to avoid the crdgen Kind-vs-property collision. (The router-interface actions are not
@@ -44,10 +55,15 @@ that authenticates with a `clouds.yaml`, discovers the `network` endpoint, and i
 
 ## Install
 
-Requires **oasgen-provider >= 0.52.0**: `NeutronRouterInterface` uses `itemsPath`, a findby
-`responseTransform`, response `fieldMapping` and `identifiersMatchPolicy` ([docs/api.md](docs/api.md)).
+Requires **oasgen-provider >= 0.62.0**: `NeutronRouterInterface` uses `itemsPath`, a findby
+`responseTransform`, response `fieldMapping` and `identifiersMatchPolicy` ([docs/api.md](docs/api.md)), and
+the tag kinds rely on a `uniqueItems: true` array being compared as a set (0.62.0, #617), so that the order
+Neutron returns tags in is not drift.
 CI reads this minimum (`hack/validate-findby-identifiers.py`), so keep it the one place the version
 is stated.
+
+The tag kinds' one-owner guard is a `ValidatingAdmissionPolicy`, so the cluster must be **Kubernetes >= 1.30**
+(GA there); on an older one install with `--set tagUniquenessPolicy.enabled=false`.
 
 Prerequisite — the Krateo KOG provider in the cluster:
 

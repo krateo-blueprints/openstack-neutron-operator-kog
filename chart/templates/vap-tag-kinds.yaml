@@ -1,0 +1,76 @@
+{{- /*
+  One tag set, one owner: a Neutron*Tags CR must be NAMED AFTER the resource it tags.
+
+  Each kind owns the WHOLE tag set of its resource (PUT .../tags replaces it, DELETE .../tags clears it), so two
+  CRs for one resource overwrite each other on every resync and deleting either one clears the tags the other
+  wants. Nothing in the controller relates two CRs, so the rule is made by construction instead: metadata.name
+  must equal spec.<resource>_id. Neutron ids are lowercase UUIDs, valid DNS-1123 names, so a second CR for the
+  same resource in the same namespace is an AlreadyExists. The id is also immutable, so a CR cannot be
+  re-pointed at a resource that already has one.
+
+  Needs ValidatingAdmissionPolicy (GA in Kubernetes 1.30). Disable with tagUniquenessPolicy.enabled=false on an
+  older cluster. The resource name is the lowercased kind, which the generated CRD uses as its plural because
+  the kind already ends in "s" (flect keeps it): measured against the generator's own render.CRDs by
+  tests/oasgen-generator/neutron_tags_crd_names_test.go, and enforced offline by hack/validate-tag-kinds.py.
+  A policy naming a plural the CRD does not have is admitted and matches nothing. A kind overridden to one that
+  does not end in "s" gets an "s" appended here (the common case of flect's rule), and the offline gate refuses
+  it rather than guess, pointing at the Go test.
+*/}}
+{{- if .Values.tagUniquenessPolicy.enabled }}
+{{- range $slug := list "network" "subnet" "router" }}
+{{- $block := index $.Values.restdefinitions (printf "%s_tags" $slug) }}
+{{- if $block.enabled }}
+{{- $param := printf "%s_id" $slug }}
+{{- $kind := $block.resourceKind }}
+{{- $lower := lower $kind }}
+{{- $plural := ternary $lower (printf "%ss" $lower) (hasSuffix "s" $lower) }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $.Release.Name }}-{{ $slug }}-tags-one-owner
+  labels:
+    {{- include "openstack-neutron-operator-kog.labels" $ | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - {{ $block.resourceGroup | quote }}
+        apiVersions:
+          - "*"
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - {{ $plural | quote }}
+  validations:
+    - expression: "object.metadata.name == object.spec.{{ $param }}"
+      messageExpression: >-
+        '{{ $kind }} must be named after the {{ $slug }} it tags: metadata.name must equal spec.{{ $param }}
+        (' + object.spec.{{ $param }} + '). A {{ $slug }} has one tag set and one owner, so a second CR for it is refused.'
+      reason: Invalid
+    - expression: "oldObject == null || object.spec.{{ $param }} == oldObject.spec.{{ $param }}"
+      message: >-
+        spec.{{ $param }} of a {{ $kind }} is immutable: delete the CR and create one named after the other {{ $slug }}.
+      reason: Invalid
+{{- if $.Values.tagUniquenessPolicy.namespace }}
+    - expression: "object.metadata.namespace == '{{ $.Values.tagUniquenessPolicy.namespace }}'"
+      message: >-
+        {{ $kind }} CRs are only allowed in the namespace {{ $.Values.tagUniquenessPolicy.namespace }} (tagUniquenessPolicy.namespace), so that one {{ $slug }} cannot have an owner in each namespace.
+      reason: Invalid
+{{- end }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $.Release.Name }}-{{ $slug }}-tags-one-owner
+  labels:
+    {{- include "openstack-neutron-operator-kog.labels" $ | nindent 4 }}
+spec:
+  policyName: {{ $.Release.Name }}-{{ $slug }}-tags-one-owner
+  validationActions:
+    - Deny
+{{- end }}
+{{- end }}
+{{- end }}

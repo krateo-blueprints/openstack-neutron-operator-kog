@@ -1,0 +1,11 @@
+{{- if .Values.restdefinitions.router_tags.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-router-tags
+  labels:
+    {{- include "openstack-neutron-operator-kog.labels" . | nindent 4 }}
+data:
+  router-tags.yaml: |
+{{ tpl (.Files.Get "assets/router-tags.yaml") . | indent 4 }}
+{{- end }}

@@ -100,6 +100,11 @@ jobs:
       - name: create-only fields are not compared as drift
         run: python3 hack/validate-create-only-fields.py chart
 
+      # The tag-set kinds detect drift through three declarations that no render or install notices losing
+      # (uniqueItems on the tags array, a notFoundBody on the get, the mapped path parameter).
+      - name: tag kinds keep the declarations that make their drift detectable
+        run: python3 hack/validate-tag-kinds.py chart
+
       # validate-example-versions.py is right on its own: 0-1-2 is refused (the served version cannot tell it from
       # 0.1.2), and a mutant without that refusal must accept it.
       - name: The example-version check refuses a dashed version on its own

@@ -57,6 +57,18 @@ RestDefinition unless it declares `compareScope: updatable` (rest-dynamic-contro
 self-tests by mutating a RestDefinition with and without the declaration, and refuses to pass when no
 RestDefinition has a create-only field to test against.
 
+## validate-tag-kinds.py
+
+A tag-set kind (`NeutronNetworkTags`, `NeutronSubnetTags`, `NeutronRouterTags`) detects drift through three
+declarations whose loss no render, CRD or install notices: `uniqueItems: true` on the tags array of the update
+body (rest-dynamic-controller compares such an array as a set, oasgen-provider >= 0.62.0; without it Neutron's
+unstable order reads as drift on every resync), a `notFoundBody` on the get verb (`GET .../tags` answers 200 with
+an empty set, so without it a deleted CR never reads as gone and `create` is unreachable), and the path
+parameter mapped from `spec.<param>` on every verb. It also requires `minItems: 1`, because an empty set is what
+the predicate calls absent. It self-tests with one mutation per rule, each of which it must refuse, and fails
+when no tag kind is rendered. The behaviour itself is measured in `tests/oasgen-generator/`, against an
+oasgen-provider checkout.
+
 ## Other gates
 
 - `validate-status-fields.py`: every identifier and additionalStatusField resolves in its observe response.
