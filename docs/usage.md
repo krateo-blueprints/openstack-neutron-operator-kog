@@ -37,6 +37,11 @@ kubectl -n krateo-system create secret generic neutron-clouds \
   --from-file=clouds.yaml=clouds.yaml
 ```
 
+If your cluster already holds the admin credential as a Secret of `OS_*` variables (an OpenStack-Helm
+"openrc" Secret, such as `keystone-keystone-admin`), name it in `authBridge.openrcSecret` instead and skip
+the `clouds.yaml`. It must be in the release namespace. Either Secret is re-read while the auth-bridge
+runs, so a rotated password is picked up without a restart.
+
 ## 2. Install the operator
 
 ### Option A — the chart directly

@@ -47,10 +47,22 @@ restdefinitions:
 #
 # Supply a clouds.yaml (admin creds) in a Secret named by cloudsSecret:
 #   kubectl create secret generic neutron-clouds --from-file=clouds.yaml=clouds.yaml
+# or name a Secret of OS_* variables in openrcSecret instead.
 authBridge:
   enabled: true
   replicaCount: 1
+  # Secret holding clouds.yaml (key: clouds.yaml). Created out-of-band.
   cloudsSecret: neutron-clouds
+  # OR: a Secret of OS_* variables (an OpenStack-Helm "openrc" Secret, e.g. keystone-keystone-admin
+  # created by the OpenStack blueprint's Keystone), in this release's namespace. When set it is used
+  # instead of cloudsSecret: the proxy mounts it and reads the OS_* keys through openstacksdk's built-in
+  # `envvars` cloud, so no clouds.yaml has to be written by hand. osInterface still applies.
+  # Either Secret is re-read while the proxy runs: a rotated password is picked up within the kubelet's
+  # Secret sync (about a minute), with no restart.
+  openrcSecret: ""
+  # Seconds before the proxy retries credentials Keystone rejected. Until the Secret changes or this
+  # passes, requests get 503 without reaching Keystone, so a stale password cannot lock the account.
+  credentialRetrySeconds: 300
   osCloud: openstack
   serviceType: network
   osInterface: internal

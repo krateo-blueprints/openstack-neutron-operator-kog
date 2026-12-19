@@ -69,7 +69,9 @@ The stateless openstacksdk reverse proxy that fronts Neutron and injects a fresh
 |-----|------|---------|---------|
 | `authBridge.enabled` | boolean | `true` | Deploy the auth-bridge. Disable only if you front Neutron with your own token-injecting proxy. |
 | `authBridge.replicaCount` | integer | `1` | Proxy Deployment replicas. |
-| `authBridge.cloudsSecret` | string | `neutron-clouds` | Name of the Secret holding the admin `clouds.yaml` (mounted at `/etc/openstack/clouds.yaml`). |
+| `authBridge.cloudsSecret` | string | `neutron-clouds` | Name of the Secret holding the admin `clouds.yaml` (mounted at `/etc/openstack/clouds.yaml`). Unused when `openrcSecret` is set. |
+| `authBridge.openrcSecret` | string | `""` | Name of a Secret of `OS_*` variables (an OpenStack-Helm "openrc" Secret such as `keystone-keystone-admin`) in the release namespace. When set it replaces `cloudsSecret`: the proxy mounts it at `/etc/openstack-openrc` and authenticates through openstacksdk's `envvars` cloud, so `osCloud` is not used. Either Secret is re-read while the proxy runs, so a rotated password needs no restart. |
+| `authBridge.credentialRetrySeconds` | integer | `300` | Seconds before the proxy retries credentials Keystone rejected. Until the Secret changes or this passes, requests get `503` without reaching Keystone, so a stale password cannot lock the account. |
 | `authBridge.osCloud` | string | `openstack` | The cloud entry in `clouds.yaml` to authenticate as (`OS_CLOUD`). |
 | `authBridge.serviceType` | string | `network` | Keystone service type to discover (Neutron = `network`). |
 | `authBridge.osInterface` | string | `internal` | Endpoint interface to use from the catalog (`public` / `internal` / `admin`). |

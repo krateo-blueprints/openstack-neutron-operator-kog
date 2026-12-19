@@ -111,3 +111,15 @@ jobs:
       # a throwaway repository, and loosened and mutated copies, each of which must be caught.
       - name: A pre-release reaches GHCR only (hack/validate-prerelease-channel.py)
         run: python3 hack/validate-prerelease-channel.py .
+
+      # Gating. The auth-bridge must pick up a rotated Keystone password without a restart, must not
+      # retry rejected credentials on every request (5 failures lock a Keystone account), and its
+      # readiness must not depend on Keystone accepting the credentials. Runs the real script in front
+      # of a fake Keystone (no cluster), with clouds.yaml and with an openrc Secret directory. The
+      # script and this test are krateo-blueprints/openstack-keystone-operator-kog's, unchanged but for
+      # the path; openstacksdk is pinned to the version the chart's auth-bridge image ships.
+      - name: Auth-bridge behaviour (hack/test-auth-bridge.py)
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet "openstacksdk==4.10.0"
+          python3 hack/test-auth-bridge.py
