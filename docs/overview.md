@@ -85,7 +85,8 @@ ships a small **auth-bridge** — an openstacksdk reverse proxy
 ([`chart/scripts/openstack-auth-proxy.py`](../chart/scripts/openstack-auth-proxy.py), run inside the
 `openstack-client` image). It:
 
-1. authenticates using an admin `clouds.yaml` supplied in a Secret,
+1. authenticates using an admin `clouds.yaml` supplied in a Secret, or a Secret of `OS_*` variables
+   (`authBridge.openrcSecret`), re-reading either when it changes,
 2. discovers the `network` service endpoint from the Keystone catalog (or uses a pinned
    `upstreamEndpoint`),
 3. injects a **fresh** `X-Auth-Token` on every forwarded call.

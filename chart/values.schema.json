@@ -210,6 +210,17 @@
           "minLength": 1,
           "default": "neutron-clouds"
         },
+        "openrcSecret": {
+          "type": "string",
+          "description": "Name of a Secret of OS_* variables (e.g. the OpenStack blueprint's keystone-keystone-admin) in the release namespace. When set it replaces cloudsSecret: the proxy mounts it and uses openstacksdk's envvars cloud. Re-read while running: a rotated password needs no restart.",
+          "default": ""
+        },
+        "credentialRetrySeconds": {
+          "type": "integer",
+          "description": "Seconds before the proxy retries credentials Keystone rejected. Until the Secret changes or this passes, requests get 503 without reaching Keystone, so a stale password cannot lock the account.",
+          "minimum": 1,
+          "default": 300
+        },
         "osCloud": {
           "type": "string",
           "description": "OS_CLOUD: which cloud entry inside clouds.yaml to use.",
