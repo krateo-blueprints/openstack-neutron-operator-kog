@@ -93,7 +93,11 @@ authBridge:
   credentialRetrySeconds: 300
   osCloud: openstack
   serviceType: network
-  osInterface: internal
+  # REQUIRED, no default: which Keystone catalog endpoint the proxy uses -- public | internal | admin.
+  # `internal` only when this release runs where the OpenStack internal endpoints are reachable (inside
+  # the OpenStack deployment); `public` from anywhere else, e.g. a kind cluster or another cloud. The
+  # render fails if it is unset, because a wrong guess fails only at request time.
+  # osInterface: public
   # Override the discovered endpoint (optional, e.g. http://neutron-server.openstack.svc.cluster.local:9696).
   upstreamEndpoint: ""
   image:

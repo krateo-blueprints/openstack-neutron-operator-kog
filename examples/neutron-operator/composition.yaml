@@ -33,6 +33,8 @@ spec:
     # The admin clouds.yaml Secret (the key install-time input).
     cloudsSecret: neutron-clouds
     osCloud: openstack
+    # Required, no default: internal because this example runs inside the OpenStack deployment.
+    osInterface: internal
     # Auto-discover the Neutron endpoint from the Keystone catalog, OR pin it:
     upstreamEndpoint: http://neutron-server.openstack.svc.cluster.local:9696
   restdefinitions:

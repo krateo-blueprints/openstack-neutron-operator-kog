@@ -315,13 +315,12 @@
         },
         "osInterface": {
           "type": "string",
-          "description": "OS_INTERFACE: which catalog endpoint to use (public, internal, admin).",
+          "description": "REQUIRED, no default. OS_INTERFACE: which Keystone catalog endpoint to use: public, internal or admin. internal only where the OpenStack internal endpoints are reachable.",
           "enum": [
             "public",
             "internal",
             "admin"
-          ],
-          "default": "internal"
+          ]
         },
         "upstreamEndpoint": {
           "type": "string",

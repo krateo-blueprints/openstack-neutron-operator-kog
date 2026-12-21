@@ -50,11 +50,16 @@ runs, so a rotated password is picked up without a restart.
 helm upgrade --install neutron-kog \
   oci://ghcr.io/krateo-blueprints/charts/openstack-neutron-operator-kog \
   -n krateo-system --create-namespace \
+  --set authBridge.osInterface=internal \
   --set authBridge.upstreamEndpoint=http://neutron-server.openstack.svc.cluster.local:9696
 ```
 
 Leave `authBridge.upstreamEndpoint` empty to let the proxy auto-discover the `network` endpoint from
 the Keystone catalog; set it to pin an in-cluster address (avoids the public-DNS resolver trap).
+
+`authBridge.osInterface` is required and has no default: `internal` here because the release runs inside the
+OpenStack deployment; use `public` from anywhere else (a kind cluster, another cloud). Leaving it unset fails the
+render with a message naming the key.
 
 Wait for a RestDefinition to become Ready (that confirms `oasgen-provider` generated the CRD):
 

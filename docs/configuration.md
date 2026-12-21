@@ -84,7 +84,7 @@ The stateless openstacksdk reverse proxy that fronts Neutron and injects a fresh
 | `authBridge.credentialRetrySeconds` | integer | `300` | Seconds before the proxy retries credentials Keystone rejected. Until the Secret changes or this passes, requests get `503` without reaching Keystone, so a stale password cannot lock the account. |
 | `authBridge.osCloud` | string | `openstack` | The cloud entry in `clouds.yaml` to authenticate as (`OS_CLOUD`). |
 | `authBridge.serviceType` | string | `network` | Keystone service type to discover (Neutron = `network`). |
-| `authBridge.osInterface` | string | `internal` | Endpoint interface to use from the catalog (`public` / `internal` / `admin`). |
+| `authBridge.osInterface` | string | **required, no default** | Endpoint interface to use from the catalog (`public` / `internal` / `admin`). `internal` only where the OpenStack internal endpoints are reachable; `public` from anywhere else. The render fails if it is unset. |
 | `authBridge.upstreamEndpoint` | string | `""` | Pin the Neutron endpoint (e.g. `http://neutron-server.openstack.svc.cluster.local:9696`). Empty = auto-discover from the Keystone catalog. |
 | `authBridge.image.repository` | string | `quay.io/airshipit/openstack-client` | Image that ships `python3` + openstacksdk. |
 | `authBridge.image.tag` | string | `2026.1-ubuntu_noble` | Image tag. |
