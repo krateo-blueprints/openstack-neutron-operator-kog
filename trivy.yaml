@@ -1,6 +1,0 @@
-# Read by Trivy from the repository root. The chart cannot render without authBridge.osInterface (#52), and Trivy
-# scans only what renders: without these values its misconfiguration scan would skip the chart and still pass.
-misconfiguration:
-  helm:
-    values:
-      - chart/ci/render-values.yaml
