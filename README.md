@@ -80,6 +80,7 @@ kubectl -n krateo-system create secret generic neutron-clouds --from-file=clouds
 helm upgrade --install neutron-kog \
   oci://ghcr.io/krateo-blueprints/charts/openstack-neutron-operator-kog \
   -n krateo-system --create-namespace \
+  --set authBridge.osInterface=internal \
   --set authBridge.upstreamEndpoint=http://neutron-server.openstack.svc.cluster.local:9696
 ```
 

@@ -57,7 +57,7 @@ jobs:
             dir=$(dirname "$cf")
             echo "::group::${dir}"
             helm dependency update "$dir" 2>/dev/null || true
-            helm template release "$dir" >/dev/null \
+            helm template release "$dir" --set authBridge.osInterface=public >/dev/null \
               || echo "::warning::helm template failed for ${dir} (may require values or private deps)"
             helm lint "$dir" || true
             echo "::endgroup::"
@@ -104,6 +104,23 @@ jobs:
       # (uniqueItems on the tags array, a notFoundBody on the get, the mapped path parameter).
       - name: tag kinds keep the declarations that make their drift detectable
         run: python3 hack/validate-tag-kinds.py chart
+
+      # authBridge.osInterface has no default (#52): a render without it must FAIL naming the key, a wrong value
+      # must fail the schema, and each allowed value must render into OS_INTERFACE unchanged.
+      - name: authBridge.osInterface is required
+        run: |
+          set -u
+          if out=$(helm template release chart 2>&1); then
+            echo "::error::rendered without authBridge.osInterface"; exit 1; fi
+          grep -q 'authBridge.osInterface is required' <<<"$out" || { echo "$out"; echo "::error::unset key failed without naming it"; exit 1; }
+          if helm template release chart --set authBridge.osInterface=bogus >/dev/null 2>&1; then
+            echo "::error::schema accepted osInterface=bogus"; exit 1; fi
+          for v in public internal admin; do
+            got=$(helm template release chart --set authBridge.osInterface=$v --show-only templates/auth-bridge-deployment.yaml \
+              | grep -o 'name: OS_INTERFACE, value: "[a-z]*"')
+            [ "$got" = "name: OS_INTERFACE, value: \"$v\"" ] || { echo "::error::$v rendered as: $got"; exit 1; }
+          done
+          echo "unset -> fails naming the key; bogus -> refused; public/internal/admin -> rendered as given"
 
       # validate-example-versions.py is right on its own: 0-1-2 is refused (the served version cannot tell it from
       # 0.1.2), and a mutant without that refusal must accept it.

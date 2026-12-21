@@ -54,7 +54,8 @@ def render(chart):
     """Render the chart. Chart.yaml carries the CHART_VERSION placeholder until release, which
     helm rejects as a version, so CI stamps it first (see .github/workflows/lint.yaml)."""
     proc = subprocess.run(
-        ["helm", "template", "release", chart, "--namespace", "krateo-system"],
+        ["helm", "template", "release", chart, "--namespace", "krateo-system",
+         "--set", "authBridge.osInterface=public"],
         capture_output=True, text=True,
     )
     if proc.returncode != 0:

@@ -32,6 +32,7 @@ kubectl -n krateo-system create secret generic neutron-clouds --from-file=clouds
 
 ```bash
 helm upgrade --install neutron-kog ./chart -n krateo-system \
+  --set authBridge.osInterface=internal \
   --set authBridge.upstreamEndpoint=http://neutron-server.openstack.svc.cluster.local:9696
 kubectl -n krateo-system wait restdefinition/neutron-kog-network --for=condition=Ready --timeout=300s
 ```

@@ -38,7 +38,8 @@ import yaml
 
 def render(chart):
     proc = subprocess.run(
-        ["helm", "template", "release", chart, "--namespace", "krateo-system"],
+        ["helm", "template", "release", chart, "--namespace", "krateo-system",
+         "--set", "authBridge.osInterface=public"],
         capture_output=True, text=True,
     )
     if proc.returncode != 0:

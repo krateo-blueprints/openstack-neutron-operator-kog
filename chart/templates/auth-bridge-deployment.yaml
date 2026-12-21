@@ -37,7 +37,7 @@ spec:
             - { name: OS_CLIENT_CONFIG_FILE, value: /etc/openstack/clouds.yaml }
             {{- end }}
             - { name: SERVICE_TYPE, value: {{ .Values.authBridge.serviceType | quote }} }
-            - { name: OS_INTERFACE, value: {{ .Values.authBridge.osInterface | quote }} }
+            - { name: OS_INTERFACE, value: {{ required "authBridge.osInterface is required and has no default: set it to public, internal or admin (internal only where the OpenStack internal endpoints are reachable)" .Values.authBridge.osInterface | quote }} }
             - { name: UPSTREAM_ENDPOINT, value: {{ .Values.authBridge.upstreamEndpoint | quote }} }
             - { name: CREDENTIAL_RETRY_SECONDS, value: {{ .Values.authBridge.credentialRetrySeconds | default 300 | quote }} }
             - { name: LISTEN_PORT, value: "8080" }
