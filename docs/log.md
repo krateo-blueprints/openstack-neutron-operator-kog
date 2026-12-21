@@ -11,6 +11,13 @@ timestamp: 2026-11-18T00:00:00Z
 
 Curated history of notable changes and decisions. Newest first.
 
+## 0.4.1 — the first published release with `authBridge.osInterface` required (#52, #53)
+
+`authBridge.osInterface` has no default any more: set it to `public`, `internal` or `admin`, or the chart
+refuses to render and names the key. The tag 0.4.0 has the same change but was never published: its release
+check refused it because the example Composition still named `v0-3-0`, and nothing stamps `examples/`. 0.4.1 is
+0.4.0 plus that version bump in the example and the docs.
+
 ## Unreleased — native tags (0.3.0)
 
 New kinds `NeutronNetworkTags`, `NeutronSubnetTags` and `NeutronRouterTags` put real Neutron tags on a network,
