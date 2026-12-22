@@ -270,6 +270,7 @@
     },
     "authBridge": {
       "type": "object",
+      "additionalProperties": false,
       "description": "Stateless openstacksdk reverse proxy. It authenticates with a clouds.yaml, discovers the Neutron endpoint from the Keystone catalog, and injects a fresh X-Auth-Token on every request the rest-dynamic-controller makes.",
       "required": [
         "cloudsSecret"
