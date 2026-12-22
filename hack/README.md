@@ -76,5 +76,4 @@ oasgen-provider checkout.
   clouds.yaml and with an openrc Secret directory. Readiness does not depend on Keystone, a rotated
   credential is picked up without a restart, and rejected credentials are retried once per
   `CREDENTIAL_RETRY_SECONDS`, never on every request. Needs openstacksdk.
-- `preflight-refs.py`: every chart and image reference resolves anonymously.
 - `release-preflight`: run by the org release-preflight workflow with the tag; `validate-example-versions.py` is what it checks.
