@@ -11,6 +11,16 @@ timestamp: 2026-11-18T00:00:00Z
 
 Curated history of notable changes and decisions. Newest first.
 
+## 0.5.0 — `authBridge` refuses unknown keys under plain helm (#56)
+
+`values.schema.json` closes `authBridge` with `additionalProperties: false`, so a mistyped key (say
+`cloudSecret` for `cloudsSecret`) now makes `helm install` or `helm upgrade` fail, instead of being ignored
+while the chart falls back to its default. Every key the known callers pass is declared. The minor bump is for
+anyone installing the chart directly who passed an undeclared `authBridge` key: that was accepted before and is
+refused now. Through Krateo nothing changes, measured on core-provider 2.13.186: its CRD generator does not carry
+`additionalProperties: false` (core-provider#1026), so the cluster prunes an unknown key unless the client asks
+for strict field validation, as `kubectl` does by default.
+
 ## 0.4.1 — the first published release with `authBridge.osInterface` required (#52, #53)
 
 `authBridge.osInterface` has no default any more: set it to `public`, `internal` or `admin`, or the chart
