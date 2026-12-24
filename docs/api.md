@@ -332,22 +332,29 @@ spec:
   configurationRef: { name: neutron-config-tag, namespace: krateo-system }
   resource_type: networks           # networks, subnets, ports, routers, security-groups, floatingips, subnetpools, trunks
   resource_id: "<demo-net id>"      # e.g. the NeutronNetwork's status.network.id
-  tag: "cost-center=cc-1042"        # letters, digits and -_.:=@+, ; 1-255 characters; not "." or ".."
+  tag: "cost-center=cc-1042"        # letters, digits and -_.:= ; 1-255 characters; not "." or ".."
 ```
 
 | Verb | Call |
 |------|------|
-| get | `GET /v2.0/{resource_type}/{resource_id}/tags/{tag}`: 204 is set, 404 is absent (tag or resource gone) |
-| create | `PUT` the same: 201 |
-| delete | `DELETE` the same: 204; a 404 means the tag or the resource is already gone, and the CR still finishes deleting |
+| get | `GET /v2.0/{resource_type}?id={resource_id}&tags={tag}`: the list, filtered by id and tag; an empty list is absent (tag not set, or resource gone) |
+| create | `PUT /v2.0/{resource_type}/{resource_id}/tags/{tag}`: 201 |
+| delete | `DELETE` the same: 204. When the resource is already gone, the get reads absent and the CR finishes deleting without this call |
+
+**Why the get is a list.** Neutron documents `GET .../tags/{tag}` as 204 or 404, but once the resource itself is
+deleted it answers **500** to every `.../tags` call (GET, PUT and DELETE): `neutron/extensions/tagging.py` looks up
+the policy action for a resource type it could not find, a `KeyError`. Measured on Neutron 2026.1 on 2026-12-24,
+and present on master. Observing through that call, a CR whose resource was deleted first could never finish
+deleting. The filtered list answers 200 in both cases.
 
 - **All three fields are immutable.** There is no update: the tag is its whole content. A changed value is a new tag,
   so it is a new CR, and the old CR is deleted, in no guaranteed order. Neutron allows at most 50 tags per
   resource: if the new tag cannot be set, the old one is still removed, so **for that time the resource carries
   neither value**, and the new CR stays not Ready (the composition with it) until the tag can be set.
-- **Accepted characters.** `spec.tag` is the last segment of the URL path, so it accepts letters, digits and
-  `-_.:=@+,` only (Neutron itself accepts any string), and never `.` or `..`, which an HTTP client resolves as a
-  dot segment and which would address the resource itself. `spec.resource_id` accepts letters, digits and `-`.
+- **Accepted characters.** `spec.tag` is the last segment of the URL path and a query value of the get, so it
+  accepts letters, digits and `-_.:=` only (Neutron itself accepts any string). It never accepts `,`, which the
+  list filter splits on, or `.` and `..`, which an HTTP client resolves as dot segments and which would address
+  the resource itself. Every Kubernetes label value fits. `spec.resource_id` accepts letters, digits and `-`.
 - **Drift.** A tag removed by hand is put back at the next resync.
 - **A tag that existed before the CR.** If someone had already set exactly this tag, the CR takes it over, and
   deleting the CR removes it, including a tag that predates it.

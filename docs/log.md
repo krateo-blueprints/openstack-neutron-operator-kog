@@ -17,8 +17,10 @@ A new kind sets ONE tag on one network, subnet, port, router, security group, fl
 through Neutron's single-tag endpoints (`PUT`/`GET`/`DELETE /v2.0/{resource_type}/{resource_id}/tags/{tag}`), and
 never reads, replaces or removes another tag. That is what lets a platform copy its own tags (cost centre, owner,
 environment) onto resources other people tag too: one CR per tag. The whole-set kinds stay, and own every tag of
-their resource. `spec.tag` accepts letters, digits and `-_.:=@+,` and never `.` or `..` (a URL path segment an
-HTTP client would resolve, found in review). Measured against a stateful stand-in at oasgen-provider 1.18.0
+their resource. `spec.tag` accepts letters, digits and `-_.:=` and never `.` or `..` (a URL path segment an
+HTTP client would resolve, found in review). The observe is Neutron's list filtered by id and tag, not "confirm
+a tag": the first real run found that Neutron 2026.1 answers 500 to every tag call once the resource is deleted,
+so a tag whose network went first could never finish deleting. Measured against a stateful stand-in at oasgen-provider 1.18.0
 (`hack/tag-standin`) and on a real OpenStack (`hack/tag-proof`). A minor bump: a new kind, nothing existing changes.
 
 ## 0.5.0 — `authBridge` refuses unknown keys under plain helm (#56)
