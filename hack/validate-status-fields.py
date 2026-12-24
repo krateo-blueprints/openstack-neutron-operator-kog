@@ -29,6 +29,9 @@ shipped cannot be removed without making `helm upgrade` fail for every existing 
 entry must name a reason, and an entry that starts resolving fails the check, so the list can
 only shrink.
 
+A get whose 2xx responses declare no content at all (Neutron's single-tag GET answers 204) observes no
+body, so no status field can be filled: such a RestDefinition must declare none, and passes when it does.
+
 Exit 1 on any unresolvable field, on a stale KNOWN_ABSENT entry, or if no RestDefinition was
 rendered at all (a gate with no input must not pass).
 """
@@ -92,6 +95,13 @@ def response_schema(doc, verb):
             content = resp.get("content", {}).get("application/json")
             if content and "schema" in content:
                 return resolve_ref(doc, content["schema"])
+    # A 2xx that declares NO content at all is a body-less answer (Neutron's "confirm a tag" is 204): the
+    # observe carries nothing, which is a fact about the API, not a defect. The caller then requires that the
+    # RestDefinition declares no status field, since none could ever be filled. A 2xx that declares content
+    # of another media type is still an error: that is a document this check cannot read.
+    twoxx = [resolve_ref(doc, r) for c, r in op.get("responses", {}).items() if str(c).startswith("2")]
+    if twoxx and all(not r.get("content") for r in twoxx):
+        return None
     raise ValueError("%s %s declares no 2xx application/json schema" % (verb["method"], verb["path"]))
 
 
@@ -169,6 +179,17 @@ def main(chart):
         removed = {s for s in sources if s not in mapped}
 
         fields = list(res.get("identifiers", [])) + list(res.get("additionalStatusFields", []))
+        if schema is None:
+            # The observe answers with no body, so no status field can be populated: the only correct
+            # declaration is none at all.
+            if fields:
+                failures.append(
+                    "%s: %s %s answers with no body, so status.%s can never be filled -- declare no status field"
+                    % (name, observe["method"], observe["path"], ", status.".join(dict.fromkeys(fields))))
+            else:
+                print("ok            %s  (%s %s answers with no body; no status field declared)"
+                      % (name, observe["method"], observe["path"]))
+            continue
         checked = 0
         for field in dict.fromkeys(fields):
             checked += 1
