@@ -256,15 +256,18 @@ python3 - "$OUT/requests-at-end.json" "$n_before" > "$OUT/7b.txt" <<'PY'
 import json, re, sys
 log = json.load(open(sys.argv[1])); after = log[int(sys.argv[2]):]
 confirm = [r for r in log if r[0] == "GET" and re.match(r"^/v2\.0/[a-z-]+/[^/]+/tags/[^/]+$", r[1])]
-tagcalls_after = [r for r in after if "/tags" in r[1]]
-print(len(confirm), len(tagcalls_after), len(after))
+# After the network vanished, rest-dynamic-controller still sends the DELETE (it answers 500, as on Neutron) and
+# then verifies the deletion through the get. Allowed: that DELETE, and the list. Required: the list, last.
+other = [r for r in after if not (r[0] == "DELETE" and "/tags/" in r[1]) and not (r[0] == "GET" and re.match(r"^/v2\.0/[a-z-]+$", r[1]))]
+last_is_list = bool(after) and after[-1][0] == "GET" and re.match(r"^/v2\.0/[a-z-]+$", after[-1][1]) is not None
+print(len(confirm), len(other), len(after), int(last_is_list))
 PY
-read -r nconfirm nafter nall < "$OUT/7b.txt"
+read -r nconfirm nother nall lastlist < "$OUT/7b.txt"
 if [ "$nconfirm" = 0 ]; then ok "7b the controller never called GET .../tags/{tag} (the call Neutron answers 500 once the resource is gone)"
 else bad "7b $nconfirm GET .../tags/{tag} calls (see requests-at-end.json)"; fi
-if [ "$nafter" = 0 ] && [ "${nall:-0}" -gt 0 ]; then ok "7c after the network vanished: $nall requests, none on .../tags"
-elif [ "${nall:-0}" = 0 ]; then bad "7c no request at all after the network vanished: the release was not observed"
-else bad "7c $nafter calls on .../tags after the network vanished (each answers 500 on Neutron)"; fi
+if [ "${nall:-0}" -gt 0 ] && [ "$nother" = 0 ] && [ "$lastlist" = 1 ]; then
+  ok "7c after the network vanished: $nall requests, only the DELETE (500) and the list that proved the tag gone"
+else bad "7c after the network vanished: $nall requests, $nother of another kind, last one the list: $lastlist (see requests-at-end.json)"; fi
 
 k get neutrontags -o yaml > "$OUT/crs-at-end.yaml" 2>&1 || true
 k get events --sort-by=.lastTimestamp > "$OUT/events.txt" 2>&1 || true

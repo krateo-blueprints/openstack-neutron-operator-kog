@@ -339,7 +339,7 @@ spec:
 |------|------|
 | get | `GET /v2.0/{resource_type}?id={resource_id}&tags={tag}`: the list, filtered by id and tag; an empty list is absent (tag not set, or resource gone) |
 | create | `PUT /v2.0/{resource_type}/{resource_id}/tags/{tag}`: 201 |
-| delete | `DELETE` the same: 204. When the resource is already gone, the get reads absent and the CR finishes deleting without this call |
+| delete | `DELETE` the same: 204. When the resource is already gone it answers 500; the controller then checks through the get, which reads absent, and the CR finishes deleting |
 
 **Why the get is a list.** Neutron documents `GET .../tags/{tag}` as 204 or 404, but once the resource itself is
 deleted it answers **500** to every `.../tags` call (GET, PUT and DELETE): `neutron/extensions/tagging.py` looks up

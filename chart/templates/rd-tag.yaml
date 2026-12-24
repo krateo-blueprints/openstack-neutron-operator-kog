@@ -15,8 +15,8 @@
       first could never finish deleting. The list answers 200 either way;
     - absent -> create: PUT .../tags/{tag} (201);
     - there is no update: the tag is the whole content, the fields are immutable, and a changed tag is a new CR;
-    - delete: DELETE .../tags/{tag} (204), only while the resource exists. When it is gone the observe already
-      reads absent, so the finalizer is released without calling the DELETE that would answer 500.
+    - delete: DELETE .../tags/{tag} (204). When the resource is already gone the DELETE answers 500; the
+      controller then verifies the deletion through the get, which reads absent, and releases the finalizer.
 */}}
 apiVersion: ogen.krateo.io/v1alpha1
 kind: RestDefinition
