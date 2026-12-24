@@ -221,6 +221,7 @@ else bad "7 deleting t-cc-2 after its network vanished hung for 240s"; fi
 
 k get neutrontags -o yaml > "$OUT/crs-at-end.yaml" 2>&1 || true
 k get events --sort-by=.lastTimestamp > "$OUT/events.txt" 2>&1 || true
+si GET /_log > "$OUT/requests-at-end.json" 2>/dev/null || true   # includes the calls check 7 caused
 k logs -l app.kubernetes.io/instance="$RELEASE" --all-containers --tail=-1 > "$OUT/controller.log" 2>&1 || true
 k get pods -o name | grep -i neutrontag | while read -r p; do k logs "$p" --all-containers --tail=-1; done >> "$OUT/controller.log" 2>&1 || true
 cleanup
