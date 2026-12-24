@@ -125,12 +125,15 @@ for i in $(seq 1 60); do kubectl get crd "neutrontags.$GROUP" >/dev/null 2>&1 &&
 kubectl wait --for=condition=Established "crd/neutrontags.$GROUP" --timeout=180s >/dev/null 2>&1 \
   || void "the generated CRD neutrontags.$GROUP never appeared"
 kubectl get crd "neutrontags.$GROUP" -o json > "$OUT/crd.json"
-CFG=$(kubectl get crd -o name | grep -i 'neutrontagconfigurations' | head -1 | cut -d/ -f2)
-[ -n "$CFG" ] || void "no NeutronTagConfiguration CRD was generated"
+# The Configuration CRD is generated separately and can be served later than the kind's: wait for it too, or the
+# apply below races it (cinder run 51582854883: "Resource kind ...Configuration not found").
+CFGCRD=neutrontagconfigurations.$GROUP
+for i in $(seq 1 60); do kubectl get crd "$CFGCRD" >/dev/null 2>&1 && break; sleep 5; done
+kubectl wait --for=condition=Established "crd/$CFGCRD" --timeout=180s >/dev/null 2>&1 || void "the generated CRD $CFGCRD never appeared"
 VER=$(python3 -c 'import json,sys; print([v["name"] for v in json.load(open(sys.argv[1]))["spec"]["versions"] if v.get("served")][0])' "$OUT/crd.json")
 
 k create secret generic tag-standin-token --from-literal=token=stand-in-not-a-credential --dry-run=client -o yaml | k apply -f - >/dev/null
-cat <<EOF | k apply -f - >/dev/null || void "could not create the NeutronTagConfiguration"
+cfg() { cat <<EOF
 apiVersion: $GROUP/v1alpha1
 kind: NeutronTagConfiguration
 metadata: {name: tag-standin}
@@ -139,6 +142,12 @@ spec:
     bearer:
       tokenRef: {name: tag-standin-token, namespace: $NS, key: token}
 EOF
+}
+cfg_ok=""
+for i in 1 2 3 4 5 6; do  # Established can precede API discovery by a few seconds
+  if cfg | k apply -f - >"$OUT/cfg.log" 2>&1; then cfg_ok=1; break; fi; sleep 5
+done
+[ -n "$cfg_ok" ] || void "could not create the NeutronTagConfiguration ($(head -c 300 "$OUT/cfg.log"))"
 
 tagcr() { # tagcr <name> <network> <tag>
   cat <<EOF

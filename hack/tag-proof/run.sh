@@ -160,14 +160,16 @@ helm -n "$NS" upgrade --install "$RN" "$CHART_NEUTRON" $(offs "$CHART_NEUTRON/va
 helm -n "$NS" upgrade --install "$RC" "$CHART_CINDER" $(offs "$CHART_CINDER/values.yaml" volume_metadata_item) \
   --set authBridge.cloudsSecret="$SECRET" --set authBridge.osCloud=openstack \
   --set authBridge.osInterface="$OS_INTERFACE" --wait --timeout 10m >"$OUT/helm-cinder.log" 2>&1 || void "cinder chart install failed ($(tail -c 400 "$OUT/helm-cinder.log"))"
-for crd in neutrontags.$NGROUP volumemetadataitems.$CGROUP; do
+# The Configuration CRDs are generated separately and can be served later than the kinds' (stand-in run
+# 51582854883 raced exactly that), so all four are waited for.
+for crd in neutrontags.$NGROUP volumemetadataitems.$CGROUP neutrontagconfigurations.$NGROUP volumemetadataitemconfigurations.$CGROUP; do
   for i in $(seq 1 60); do kubectl get crd "$crd" >/dev/null 2>&1 && break; sleep 5; done
   kubectl wait --for=condition=Established "crd/$crd" --timeout=180s >/dev/null 2>&1 || void "the generated CRD $crd never appeared"
 done
 served() { kubectl get crd "$1" -o json | python3 -c 'import json,sys; print([v["name"] for v in json.load(sys.stdin)["spec"]["versions"] if v.get("served")][0])'; }
 NVER=$(served neutrontags.$NGROUP); CVER=$(served volumemetadataitems.$CGROUP)
 k create secret generic tag-proof-token --from-literal=token=auth-bridge-injects-the-real-one --dry-run=client -o yaml | k apply -f - >/dev/null
-cat <<EOF | k apply -f - >/dev/null || void "could not create the two Configurations"
+cfgs() { cat <<EOF
 apiVersion: $NGROUP/v1alpha1
 kind: NeutronTagConfiguration
 metadata: {name: tag-proof}
@@ -178,6 +180,12 @@ kind: VolumeMetadataItemConfiguration
 metadata: {name: tag-proof}
 spec: {authentication: {bearer: {tokenRef: {name: tag-proof-token, namespace: $NS, key: token}}}}
 EOF
+}
+cfg_ok=""
+for i in 1 2 3 4 5 6; do  # Established can precede API discovery by a few seconds
+  if cfgs | k apply -f - >"$OUT/cfg.log" 2>&1; then cfg_ok=1; break; fi; sleep 5
+done
+[ -n "$cfg_ok" ] || void "could not create the two Configurations ($(head -c 300 "$OUT/cfg.log"))"
 tagcr()  { printf 'apiVersion: %s/%s\nkind: NeutronTag\nmetadata: {name: %s, labels: {tag-proof: "%s"}}\nspec:\n  configurationRef: {name: tag-proof, namespace: %s}\n  resource_type: networks\n  resource_id: %s\n  tag: "%s"\n' \
   "$NGROUP" "$NVER" "$1" "$RUN" "$NS" "$NET_ID" "$2"; }
 itemcr() { printf 'apiVersion: %s/%s\nkind: VolumeMetadataItem\nmetadata: {name: %s, labels: {tag-proof: "%s"}}\nspec:\n  configurationRef: {name: tag-proof, namespace: %s}\n  volume_id: %s\n  key: "%s"\n  value: "%s"\n' \
