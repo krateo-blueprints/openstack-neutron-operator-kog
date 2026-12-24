@@ -318,6 +318,43 @@ spec:
 - **Other resources.** Ports, security groups and floating IPs are taggable in Neutron too and have no tag
   kind yet.
 
+### One tag: `NeutronTag`
+
+`NeutronTag` sets ONE tag on ONE resource through Neutron's single-tag endpoints, and never touches another tag:
+
+```yaml
+apiVersion: network.openstack.krateo.io/v2-0
+kind: NeutronTag
+metadata:
+  name: demo-net-tag-3f2a9c41d0     # any name; a hash of the tag keeps it valid and short
+  namespace: krateo-system
+spec:
+  configurationRef: { name: neutron-config-tag, namespace: krateo-system }
+  resource_type: networks           # networks, subnets, ports, routers, security-groups, floatingips, subnetpools, trunks
+  resource_id: "<demo-net id>"      # e.g. the NeutronNetwork's status.network.id
+  tag: "cost-center=cc-1042"        # at most 255 characters, no "/"
+```
+
+| Verb | Call |
+|------|------|
+| get | `GET /v2.0/{resource_type}/{resource_id}/tags/{tag}`: 204 is set, 404 is absent (tag or resource gone) |
+| create | `PUT` the same: 201 |
+| delete | `DELETE` the same: 204; a 404 means the tag or the resource is already gone, and the CR still finishes deleting |
+
+- **All three fields are immutable.** There is no update: the tag is its whole content. A changed value is a new tag,
+  so it is a new CR, and the old CR is deleted. In that order nothing is guaranteed, and if the new tag cannot be
+  set (Neutron allows 50 per resource) the old one is still removed and the new CR stays not Ready until it can.
+- **Drift.** A tag removed by hand is put back at the next resync.
+- **A tag that existed before the CR.** If someone had already set exactly this tag, the CR takes it over, and
+  deleting the CR removes it, including a tag that predates it.
+- **Who owns what.** A `NeutronTag` owns its one tag. A `Neutron<Resource>Tags` CR owns the whole set of its
+  resource and removes every tag it does not list, including tags a `NeutronTag` set: never use both on one
+  resource.
+- There is no status field: Neutron's answer has no body, so the state is in the conditions.
+
+Measured against a stateful stand-in of Neutron's tag API at the oasgen-provider version the live platform runs:
+`hack/tag-standin/run.sh`, run by `.github/workflows/tag-standin.yaml`.
+
 ### `<Kind>Configuration` CRDs
 
 For every generated Kind, `oasgen-provider` also generates a `<Kind>Configuration` CRD (e.g.
