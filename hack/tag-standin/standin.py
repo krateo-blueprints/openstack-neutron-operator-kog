@@ -7,7 +7,8 @@ It answers exactly the upstream paths and codes the tag kinds use, and keeps sta
                                                  when the resource itself is gone: measured on Neutron 2026.1
                                                  on 2026-12-24 (neutron/extensions/tagging.py _get_resource_info
                                                  returns EMPTY_RESOURCE_INFO, then supported_resources[None]
-                                                 raises KeyError), although the api-ref says 404
+                                                 raises KeyError), although the api-ref says 404;
+                                                 https://bugs.launchpad.net/neutron/+bug/2194082
            /v2.0/{type}?id=<id>&tags=<t1,t2>     GET 200 {"<type, - as _>": [{"id", "tags"}]}: the resources with
                                                  that id carrying ALL the listed tags (Neutron's filter splits
                                                  `tags` on ","); an empty list when none, also for a gone id

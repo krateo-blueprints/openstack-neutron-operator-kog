@@ -344,7 +344,7 @@ spec:
 **Why the get is a list.** Neutron documents `GET .../tags/{tag}` as 204 or 404, but once the resource itself is
 deleted it answers **500** to every `.../tags` call (GET, PUT and DELETE): `neutron/extensions/tagging.py` looks up
 the policy action for a resource type it could not find, a `KeyError`. Measured on Neutron 2026.1 on 2026-12-24,
-and present on master. Observing through that call, a CR whose resource was deleted first could never finish
+and present on master; reported upstream as [Neutron bug 2194082](https://bugs.launchpad.net/neutron/+bug/2194082). Observing through that call, a CR whose resource was deleted first could never finish
 deleting. The filtered list answers 200 in both cases.
 
 - **All three fields are immutable.** There is no update: the tag is its whole content. A changed value is a new tag,

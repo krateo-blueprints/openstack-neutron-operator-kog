@@ -15,7 +15,8 @@ info:
     so while the resource exists. Once the resource is deleted, Neutron 2026.1 (and master 8b7193b) answers 500
     to every .../tags call, GET, PUT and DELETE alike: neutron/extensions/tagging.py _get_resource_info returns
     EMPTY_RESOURCE_INFO for a missing resource, and _get_policy_action then reads supported_resources[None],
-    a KeyError. Measured on a real install on 2026-12-24. A controller that observed through that call could
+    a KeyError. Measured on a real install on 2026-12-24; reported upstream as
+    https://bugs.launchpad.net/neutron/+bug/2194082. A controller that observed through that call could
     never see a tag whose resource is gone as absent, so its CR could never finish deleting. The filtered list
     answers 200 in both cases: the resource carrying the tag, or an empty list when the tag is not set or the
     resource is gone. The RestDefinition's notFoundBody reads the empty list as absent. On deletion
