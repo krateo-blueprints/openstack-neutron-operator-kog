@@ -6,8 +6,8 @@ It answers exactly the upstream paths and codes the tag kinds use, and keeps sta
   Neutron  /v2.0/{type}/{id}/tags/{tag}          PUT 201 | GET 204/404 | DELETE 204/404
            /v2.0/{type}/{id}/tags                ANY -> 409 and logged: a whole-set call is a FINDING here,
                                                  because the per-tag kind must never replace or clear the set
-  Nova     /v2.1/<project>/servers/{id}/metadata/{key}
-  Cinder   /v3/<project>/volumes/{id}/metadata/{key}
+  Nova     [/v2.1[/<project>]]/servers/{id}/metadata/{key}   (the prefix is optional: a chart's paths are
+  Cinder   [/v3[/<project>]]/volumes/{id}/metadata/{key}     relative to whatever endpoint it is given)
            PUT {"meta": {"<key>": "<value>"}} 200 (echoes it) | GET 200/404 | DELETE 204/404
            .../metadata (no key)                 ANY -> 409 and logged, for the same reason
 
@@ -39,10 +39,10 @@ LOG = []
 
 NEUTRON_ONE = re.compile(r"^/v2\.0/([a-z-]+)/([^/]+)/tags/([^/]+)$")
 NEUTRON_ALL = re.compile(r"^/v2\.0/([a-z-]+)/([^/]+)/tags$")
-NOVA_ONE = re.compile(r"^/v2\.1/[^/]+/servers/([^/]+)/metadata/([^/]+)$")
-NOVA_ALL = re.compile(r"^/v2\.1/[^/]+/servers/([^/]+)/metadata$")
-CINDER_ONE = re.compile(r"^/v3/[^/]+/volumes/([^/]+)/metadata/([^/]+)$")
-CINDER_ALL = re.compile(r"^/v3/[^/]+/volumes/([^/]+)/metadata$")
+NOVA_ONE = re.compile(r"^(?:/v2\.1(?:/[^/]+)?)?/servers/([^/]+)/metadata/([^/]+)$")
+NOVA_ALL = re.compile(r"^(?:/v2\.1(?:/[^/]+)?)?/servers/([^/]+)/metadata$")
+CINDER_ONE = re.compile(r"^(?:/v3(?:/[^/]+)?)?/volumes/([^/]+)/metadata/([^/]+)$")
+CINDER_ALL = re.compile(r"^(?:/v3(?:/[^/]+)?)?/volumes/([^/]+)/metadata$")
 
 
 def _key(api, typ, rid):
