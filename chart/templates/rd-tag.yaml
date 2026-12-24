@@ -30,7 +30,7 @@ spec:
         method: PUT
         path: /v2.0/{resource_type}/{resource_id}/tags/{tag}
         successCodes: [201]
-        requestFieldMapping:
+        fieldMapping:
           - inPath: resource_type
             inCustomResource: spec.resource_type
           - inPath: resource_id
@@ -41,7 +41,7 @@ spec:
         method: GET
         path: /v2.0/{resource_type}/{resource_id}/tags/{tag}
         successCodes: [204]
-        requestFieldMapping:
+        fieldMapping:
           - inPath: resource_type
             inCustomResource: spec.resource_type
           - inPath: resource_id
@@ -52,7 +52,7 @@ spec:
         method: DELETE
         path: /v2.0/{resource_type}/{resource_id}/tags/{tag}
         successCodes: [204]
-        requestFieldMapping:
+        fieldMapping:
           - inPath: resource_type
             inCustomResource: spec.resource_type
           - inPath: resource_id
