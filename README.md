@@ -26,6 +26,7 @@ object.
 | `NeutronSecurityGroupRule` | `/v2.0/security-group-rules` | create / get / delete (immutable) |
 | `NeutronFloatingIP` | `/v2.0/floatingips` | create / get / update / delete |
 | `NeutronNetworkTags` · `NeutronSubnetTags` · `NeutronRouterTags` | `/v2.0/{networks,subnets,routers}/{id}/tags` | create / get / update / delete (the whole tag set) |
+| `NeutronTag` | `/v2.0/{resource_type}/{resource_id}/tags/{tag}` | create / get / delete (one tag; every other tag is left alone) |
 
 `NeutronNetwork` and `NeutronSubnet` can declare an OpenStack **external (provider) network**:
 `router:external`, `provider:network_type`, `provider:physical_network`, `provider:segmentation_id`, and on
@@ -42,6 +43,13 @@ drift and is restored, and deleting the CR removes every tag. A tag CR must be *
 (`metadata.name == spec.<resource>_id`, immutable), enforced by a `ValidatingAdmissionPolicy` the chart ships, so a
 resource has one owner of its tag set: this needs **Kubernetes >= 1.30**, or `tagUniquenessPolicy.enabled: false`.
 See [docs/api.md](docs/api.md#native-tags).
+
+**One tag, other tags untouched.** `NeutronTag` sets exactly one tag (`spec.resource_type`, `spec.resource_id`,
+`spec.tag`) on a network, subnet, port, router, security group, floating IP, subnet pool or trunk, and never
+reads, replaces or removes any other. Use it when other people or tools also tag the resource, for example to
+copy a platform's tags onto it: one CR per tag. The `Neutron<Resource>Tags` kinds above **own every tag** of
+their resource and remove tags they do not list, so do not use both on one resource. See
+[docs/api.md](docs/api.md#one-tag-neutrontag).
 
 Every resource payload is envelope-wrapped (`{network:{…}}`, `{subnet:{…}}`, …), so each Kind is prefixed
 `Neutron*` to avoid the crdgen Kind-vs-property collision. (The router-interface actions are not

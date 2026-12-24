@@ -48,11 +48,11 @@ stamps it from the git tag and ships the stamped file inside the chart package; 
 Applying the CompositionDefinition makes Krateo generate a Composition CRD via `crdgen`:
 
 - **group** = `composition.krateo.io`
-- **version** = chart version `0.5.0` → `v0-5-0`
+- **version** = chart version `0.6.0` → `v0-6-0`
 - **Kind** = PascalCase of the definition name (hyphens removed):
   `openstack-neutron-operator-kog` → `OpenstackNeutronOperatorKog`
 
-So the Composition CR is `composition.krateo.io/v0-5-0`, Kind `OpenstackNeutronOperatorKog`. Its
+So the Composition CR is `composition.krateo.io/v0-6-0`, Kind `OpenstackNeutronOperatorKog`. Its
 `spec` mirrors the chart values (see [configuration.md](configuration.md)); see
 [`examples/neutron-operator/composition.yaml`](../examples/neutron-operator/composition.yaml) for a complete instance. Creating this CR
 installs the operator layer (auth-bridge + RestDefinitions); it does not create any Neutron object.
@@ -317,6 +317,54 @@ spec:
   404 and the CR waits.
 - **Other resources.** Ports, security groups and floating IPs are taggable in Neutron too and have no tag
   kind yet.
+
+### One tag: `NeutronTag`
+
+`NeutronTag` sets ONE tag on ONE resource through Neutron's single-tag endpoints, and never touches another tag:
+
+```yaml
+apiVersion: network.openstack.krateo.io/v2-0
+kind: NeutronTag
+metadata:
+  name: demo-net-tag-3f2a9c41d0     # any name; a hash of the tag keeps it valid and short
+  namespace: krateo-system
+spec:
+  configurationRef: { name: neutron-config-tag, namespace: krateo-system }
+  resource_type: networks           # networks, subnets, ports, routers, security-groups, floatingips, subnetpools, trunks
+  resource_id: "<demo-net id>"      # e.g. the NeutronNetwork's status.network.id
+  tag: "cost-center=cc-1042"        # letters, digits and -_.:= ; 1-255 characters; not "." or ".."
+```
+
+| Verb | Call |
+|------|------|
+| get | `GET /v2.0/{resource_type}?id={resource_id}&tags={tag}`: the list, filtered by id and tag; an empty list is absent (tag not set, or resource gone) |
+| create | `PUT /v2.0/{resource_type}/{resource_id}/tags/{tag}`: 201 |
+| delete | `DELETE` the same: 204. When the resource is already gone it answers 500; the controller then checks through the get, which reads absent, and the CR finishes deleting |
+
+**Why the get is a list.** Neutron documents `GET .../tags/{tag}` as 204 or 404, but once the resource itself is
+deleted it answers **500** to every `.../tags` call (GET, PUT and DELETE): `neutron/extensions/tagging.py` looks up
+the policy action for a resource type it could not find, a `KeyError`. Measured on Neutron 2026.1 on 2026-12-24,
+and present on master. Observing through that call, a CR whose resource was deleted first could never finish
+deleting. The filtered list answers 200 in both cases.
+
+- **All three fields are immutable.** There is no update: the tag is its whole content. A changed value is a new tag,
+  so it is a new CR, and the old CR is deleted, in no guaranteed order. Neutron allows at most 50 tags per
+  resource: if the new tag cannot be set, the old one is still removed, so **for that time the resource carries
+  neither value**, and the new CR stays not Ready (the composition with it) until the tag can be set.
+- **Accepted characters.** `spec.tag` is the last segment of the URL path and a query value of the get, so it
+  accepts letters, digits and `-_.:=` only (Neutron itself accepts any string). It never accepts `,`, which the
+  list filter splits on, or `.` and `..`, which an HTTP client resolves as dot segments and which would address
+  the resource itself. Every Kubernetes label value fits. `spec.resource_id` accepts letters, digits and `-`.
+- **Drift.** A tag removed by hand is put back at the next resync.
+- **A tag that existed before the CR.** If someone had already set exactly this tag, the CR takes it over, and
+  deleting the CR removes it, including a tag that predates it.
+- **Who owns what.** A `NeutronTag` owns its one tag. A `Neutron<Resource>Tags` CR owns the whole set of its
+  resource and removes every tag it does not list, including tags a `NeutronTag` set: never use both on one
+  resource.
+- There is no status field: Neutron's answer has no body, so the state is in the conditions.
+
+Measured against a stateful stand-in of Neutron's tag API at the oasgen-provider version the live platform runs:
+`hack/tag-standin/run.sh`, run by `.github/workflows/tag-standin.yaml`.
 
 ### `<Kind>Configuration` CRDs
 

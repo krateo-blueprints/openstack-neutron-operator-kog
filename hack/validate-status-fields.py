@@ -29,6 +29,10 @@ shipped cannot be removed without making `helm upgrade` fail for every existing 
 entry must name a reason, and an entry that starts resolving fails the check, so the list can
 only shrink.
 
+EXISTENCE_ONLY names the RestDefinitions whose observe is an existence check with nothing worth carrying
+into status (NeutronTag: the tag is its whole content, and its spec already says it). Such a kind must declare
+no status field; an entry that matches nothing, or whose kind declares one, fails, so the list stays exact.
+
 Exit 1 on any unresolvable field, on a stale KNOWN_ABSENT entry, or if no RestDefinition was
 rendered at all (a gate with no input must not pass).
 """
@@ -36,6 +40,12 @@ import subprocess
 import sys
 
 import yaml
+
+# RestDefinition name suffix -> why it declares no status field at all.
+EXISTENCE_ONLY = {
+    "-tag": "NeutronTag observes a filtered list only to learn whether its one tag is set; the tag is its whole "
+            "content and is already in spec",
+}
 
 # (RestDefinition name suffix, status field) -> why it stays although it never resolves.
 APPEND_ONLY = (
@@ -135,6 +145,7 @@ def main(chart):
 
     failures = []
     seen_allowances = set()
+    seen_existence = set()
     for rd in rds:
         name = rd["metadata"]["name"]
         res = rd["spec"]["resource"]
@@ -169,6 +180,15 @@ def main(chart):
         removed = {s for s in sources if s not in mapped}
 
         fields = list(res.get("identifiers", [])) + list(res.get("additionalStatusFields", []))
+        existence = next((k for k in EXISTENCE_ONLY if name.endswith(k)), None)
+        if existence:
+            seen_existence.add(existence)
+            if fields:
+                failures.append("%s: is in EXISTENCE_ONLY but declares status.%s -- remove the entry or the fields"
+                                % (name, ", status.".join(dict.fromkeys(fields))))
+            else:
+                print("existence     %s  (no status field: %s)" % (name, EXISTENCE_ONLY[existence]))
+            continue
         checked = 0
         for field in dict.fromkeys(fields):
             checked += 1
@@ -192,6 +212,10 @@ def main(chart):
                 print("ok            %s  status.%s" % (name, field))
         if checked == 0:
             failures.append("%s: declares no identifiers or additionalStatusFields" % name)
+
+    for k in EXISTENCE_ONLY:
+        if k not in seen_existence:
+            failures.append("EXISTENCE_ONLY entry %s matches no rendered RestDefinition -- remove it" % k)
 
     for k in KNOWN_ABSENT:
         if k not in seen_allowances:

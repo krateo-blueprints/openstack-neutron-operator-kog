@@ -41,6 +41,13 @@ restdefinitions:
     enabled: true
     resourceGroup: network.openstack.krateo.io
     resourceKind: NeutronRouterTags
+  # ONE tag on one resource (PUT/GET/DELETE /v2.0/{resource_type}/{resource_id}/tags/{tag}); spec.resource_type,
+  # spec.resource_id and spec.tag, all immutable. Writes only its own tag and leaves every other tag alone, so a
+  # platform can mirror its tags onto resources other people tag too. One CR per tag.
+  tag:
+    enabled: true
+    resourceGroup: network.openstack.krateo.io
+    resourceKind: NeutronTag
   port:
     enabled: true
     resourceGroup: network.openstack.krateo.io

@@ -1,0 +1,67 @@
+{{- if .Values.restdefinitions.tag.enabled }}
+{{- /*
+  ONE tag on ONE Neutron resource (spec.resource_type, spec.resource_id, spec.tag), through Neutron's single-tag
+  endpoints. It writes only its own tag: other tags on the same resource, set by anyone else, are never read for
+  writing, replaced or removed. That is what a platform needs to mirror its tags (cost centre, owner, ...) onto
+  resources that other people may tag too. The whole-set kinds (Neutron<Resource>Tags) remain for a single owner
+  of the whole set; do not use both on the same tag.
+
+  HOW IT RECONCILES. Every verb is addressed by the three spec fields, so get is buildable on the first reconcile
+  and findby is never needed:
+    - get: GET /v2.0/{resource_type}?id={resource_id}&tags={tag}, Neutron's list filtered by id and tag. The
+      notFoundBody reads an empty list as absent: the tag is not set, or the resource is gone. NOT "confirm a
+      tag" (GET .../tags/{tag}): Neutron 2026.1 answers that with 500 once the resource is deleted (KeyError in
+      neutron/extensions/tagging.py, measured on a real install 2026-12-24), so a CR whose resource was deleted
+      first could never finish deleting. The list answers 200 either way;
+    - absent -> create: PUT .../tags/{tag} (201);
+    - there is no update: the tag is the whole content, the fields are immutable, and a changed tag is a new CR;
+    - delete: DELETE .../tags/{tag} (204). When the resource is already gone the DELETE answers 500; the
+      controller then verifies the deletion through the get, which reads absent, and releases the finalizer.
+*/}}
+apiVersion: ogen.krateo.io/v1alpha1
+kind: RestDefinition
+metadata:
+  name: {{ .Release.Name }}-tag
+  labels:
+    {{- include "openstack-neutron-operator-kog.labels" . | nindent 4 }}
+spec:
+  oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-tag/tag.yaml
+  resourceGroup: {{ .Values.restdefinitions.tag.resourceGroup }}
+  resource:
+    kind: {{ .Values.restdefinitions.tag.resourceKind }}
+    verbsDescription:
+      - action: create
+        method: PUT
+        path: /v2.0/{resource_type}/{resource_id}/tags/{tag}
+        successCodes: [201]
+        fieldMapping:
+          - inPath: resource_type
+            inCustomResource: spec.resource_type
+          - inPath: resource_id
+            inCustomResource: spec.resource_id
+          - inPath: tag
+            inCustomResource: spec.tag
+      - action: get
+        method: GET
+        path: /v2.0/{resource_type}
+        fieldMapping:
+          - inPath: resource_type
+            inCustomResource: spec.resource_type
+          - inQuery: id
+            inCustomResource: spec.resource_id
+          - inQuery: tags
+            inCustomResource: spec.tag
+        notFoundBody:
+          inline: '[to_entries[] | select(.key | endswith("_links") | not) | .value | arrays | .[]] | length == 0'
+      - action: delete
+        method: DELETE
+        path: /v2.0/{resource_type}/{resource_id}/tags/{tag}
+        successCodes: [204]
+        fieldMapping:
+          - inPath: resource_type
+            inCustomResource: spec.resource_type
+          - inPath: resource_id
+            inCustomResource: spec.resource_id
+          - inPath: tag
+            inCustomResource: spec.tag
+{{- end }}
