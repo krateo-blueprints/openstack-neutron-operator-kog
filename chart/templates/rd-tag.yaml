@@ -11,7 +11,8 @@
     - get: GET /v2.0/{resource_type}?id={resource_id}&tags={tag}, Neutron's list filtered by id and tag. The
       notFoundBody reads an empty list as absent: the tag is not set, or the resource is gone. NOT "confirm a
       tag" (GET .../tags/{tag}): Neutron 2026.1 answers that with 500 once the resource is deleted (KeyError in
-      neutron/extensions/tagging.py, measured on a real install 2026-12-24), so a CR whose resource was deleted
+      neutron/extensions/tagging.py, measured on a real install 2026-12-24, upstream bug
+      https://bugs.launchpad.net/neutron/+bug/2194082), so a CR whose resource was deleted
       first could never finish deleting. The list answers 200 either way;
     - absent -> create: PUT .../tags/{tag} (201);
     - there is no update: the tag is the whole content, the fields are immutable, and a changed tag is a new CR;
