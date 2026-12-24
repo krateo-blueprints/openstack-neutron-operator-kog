@@ -162,6 +162,28 @@
             }
           }
         },
+        "tag": {
+          "type": "object",
+          "description": "ONE tag on one Neutron resource (PUT, GET and DELETE /v2.0/{resource_type}/{resource_id}/tags/{tag}): spec.resource_type, spec.resource_id and spec.tag, all immutable. Writes only its own tag and leaves every other tag on the resource alone.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Generate the RestDefinition (and CRD) for single Neutron tags.",
+              "default": true
+            },
+            "resourceGroup": {
+              "type": "string",
+              "description": "Kubernetes API group for the generated CRD (GVK = <resourceGroup>/v2-0, derived by oasgen-provider from the OAS info.version 2.0; the <Kind>Configuration is v1alpha1).",
+              "default": "network.openstack.krateo.io"
+            },
+            "resourceKind": {
+              "type": "string",
+              "description": "Generated CRD Kind. Prefixed Neutron* for consistency with the other Kinds of this group.",
+              "minLength": 1,
+              "default": "NeutronTag"
+            }
+          }
+        },
         "port": {
           "type": "object",
           "description": "Neutron ports (/v2.0/ports).",

@@ -1,0 +1,93 @@
+name: tag-standin
+
+# THE NeutronTag KIND, MEASURED ON A REAL CONTROLLER WITHOUT A CLOUD.
+#
+# hack/tag-standin/run.sh installs this chart (tag kind only, auth-bridge off) on a kind cluster running
+# oasgen-provider, puts hack/tag-standin/standin.py behind the auth-bridge's Service name, and drives one
+# network's tags through create, a simultaneous second tag, a hand-removed tag, a value change, a delete,
+# and a delete after the network vanished, with a foreign tag that must survive all of it. The stand-in
+# answers Neutron's own single-tag paths and codes (GET 204/404 with no body, PUT 201, DELETE 204/404), and
+# answers any whole-set call (.../tags) with 409 and logs it, so the run also proves none is made.
+#
+# The default version is what the live platform runs (oasgen-provider 1.18.0, read from the platform on
+# 2026-12-24), not a version chosen to make the run pass. Exit 2 of the script (could not measure) fails the
+# job like exit 1, with a VOID line in the verdict, so a broken setup is never read as a pass.
+on:
+  pull_request:
+    paths:
+      - chart/assets/tag.yaml
+      - chart/templates/rd-tag.yaml
+      - chart/templates/configmap-tag.yaml
+      - hack/tag-standin/**
+      - .github/workflows/tag-standin.yaml
+  workflow_dispatch:
+    inputs:
+      oasgen:
+        description: "oasgen-provider version (default: what the live platform runs)"
+        required: false
+        default: "1.18.0"
+
+permissions:
+  contents: read
+
+env:
+  NS: krateo-system
+  OASGEN_VERSION: ${{ inputs.oasgen || '1.18.0' }}
+
+jobs:
+  standin:
+    runs-on: ubuntu-latest
+    # Cluster and provider setup is ~6 minutes; the run waits at most ~20 more (one resync bound plus a few
+    # 180s bounds). 40 bounds a hang without cutting a healthy run short.
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: tag-standin
+          node_image: kindest/node:v1.36.1
+
+      - name: Stage a stamped chart
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/stage
+          cp -R ./chart /tmp/stage/chart
+          sed "s/CHART_VERSION/0.0.0-ci/g" ./chart/Chart.yaml > /tmp/stage/chart/Chart.yaml
+          if grep -q CHART_VERSION /tmp/stage/chart/Chart.yaml; then echo "::error::stamp failed"; exit 1; fi
+
+      - name: Install oasgen-provider ${{ env.OASGEN_VERSION }}
+        run: |
+          set -euo pipefail
+          helm upgrade --install oasgen-provider-crds \
+            oci://ghcr.io/krateo-platformops/charts/oasgen-provider-crds \
+            --version "$OASGEN_VERSION" -n "$NS" --create-namespace --wait
+          helm upgrade --install oasgen-provider \
+            oci://ghcr.io/krateo-platformops/charts/oasgen-provider \
+            --version "$OASGEN_VERSION" -n "$NS" --wait --timeout 10m
+
+      - name: Run the NeutronTag measurement
+        env:
+          CHART: /tmp/stage/chart
+          OUT: /tmp/tag-standin-out
+        run: |
+          set -uo pipefail
+          bash hack/tag-standin/run.sh; rc=$?
+          echo "exit $rc"
+          [ -f "$OUT/verdict.txt" ] && cat "$OUT/verdict.txt" >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+
+      - name: What the controller logged, whatever the verdict
+        if: always()
+        run: |
+          kubectl -n "$NS" get restdefinitions -o wide || true
+          kubectl -n "$NS" get pods -o wide || true
+          kubectl -n "$NS" logs deploy/oasgen-provider --tail=200 || true
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tag-standin-${{ env.OASGEN_VERSION }}
+          path: /tmp/tag-standin-out
+          if-no-files-found: warn
