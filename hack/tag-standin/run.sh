@@ -170,6 +170,19 @@ if tagcr bad-type net-1 'x=y' | sed 's/resource_type: networks/resource_type: vo
   bad "1b a resource_type outside the enum was ADMITTED"; k delete neutrontag bad-type --wait=false >/dev/null 2>&1
 else ok "1b a resource_type outside the enum is refused at admission"; fi
 
+# 1d: names that would leave their own URL path segment are refused: the dot segments, a "/", and an id that
+#     is not letters, digits and "-" (an HTTP client resolves ".." and "x/.." would climb out of the id).
+refuse_n=0; admitted=""
+for f in 'tag=.' 'tag=..' 'tag=a/b' 'resource_id=..' 'resource_id=x/..' 'resource_id=net 1'; do
+  fld=${f%%=*}; val=${f#*=}
+  if tagcr probe-refuse net-1 'x=y' | python3 -c 'import sys,yaml; d=yaml.safe_load(sys.stdin); d["spec"][sys.argv[1]]=sys.argv[2]; print(yaml.safe_dump(d))' "$fld" "$val" \
+     | k apply --dry-run=server -f - >>"$OUT/1d.log" 2>&1; then admitted="$admitted [$fld=$val]"; else refuse_n=$((refuse_n+1)); fi
+done
+if tagcr probe-refuse net-1 'cost-center=cc-1042' | k apply --dry-run=server -f - >>"$OUT/1d.log" 2>&1; then
+  if [ -z "$admitted" ]; then ok "1d all $refuse_n unsafe names are refused at admission, and the control is admitted"
+  else bad "1d ADMITTED:$admitted"; fi
+else void "1d the control CR is refused too, so the refusals above prove nothing (1d.log)"; fi
+
 # ---- 2 and 3: two tags at the same moment, a foreign tag beside them -------------------------------------
 { tagcr t-cc net-1 'cost-center=cc-1042'; echo '---'; tagcr t-owner net-1 'owner=team-a'; } | k apply -f - >/dev/null \
   || void "could not create the two NeutronTag CRs"

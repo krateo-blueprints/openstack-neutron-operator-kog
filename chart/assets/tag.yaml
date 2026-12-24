@@ -15,7 +15,7 @@ info:
 
     A tag is a bare string; by convention a platform writes `key=value`. Neutron validates it as a string of
     at most 255 characters and allows at most 50 tags per resource (neutron/extensions/tagging.py MAX_TAG_LEN,
-    MAX_TAGS_COUNT). The tag travels in the URL path, so it cannot contain "/".
+    MAX_TAGS_COUNT). The tag travels in the URL path, so this kind accepts a narrower set (see the tag parameter).
 
     There is no update: a tag has no content beyond its own text. A different tag is a different CR, and the
     three spec fields are immutable (x-kubernetes-validations), so a CR can never be re-pointed and leave its
@@ -59,10 +59,13 @@ paths:
         in: path
         required: true
         description: |
-          The ID of the tagged resource, for example a NeutronNetwork's status.network.id. Immutable.
+          The ID of the tagged resource, for example a NeutronNetwork's status.network.id: letters, digits and
+          "-" (a Neutron id is a UUID). Immutable.
         schema:
           type: string
           minLength: 1
+          maxLength: 255
+          pattern: '^[A-Za-z0-9-]+$'
           x-kubernetes-validations:
             - rule: "self == oldSelf"
               message: "resource_id is immutable: create another CR for another resource"
@@ -70,14 +73,19 @@ paths:
         in: path
         required: true
         description: |
-          The tag, a bare string (by convention key=value). At most 255 characters, no "/" (it is a path
-          segment). Immutable: a different tag is a different CR.
+          The tag, by convention key=value: letters, digits and "-_.:=@+,", 1 to 255 characters, and not "." or
+          "..". Neutron itself accepts any string, but the tag is the last segment of the URL path, so this kind
+          accepts only characters that need no escaping there, and refuses the two dot segments, which an HTTP
+          client resolves (".../tags/.." would address the resource itself). Immutable: a different tag is a
+          different CR.
         schema:
           type: string
           minLength: 1
           maxLength: 255
-          pattern: '^[^/]+$'
+          pattern: '^[A-Za-z0-9_.:=@+,-]+$'
           x-kubernetes-validations:
+            - rule: "self != '.' && self != '..'"
+              message: "tag must not be '.' or '..': as a URL path segment it would address another object"
             - rule: "self == oldSelf"
               message: "tag is immutable: create a CR for the new tag and delete the old one"
     get:

@@ -332,7 +332,7 @@ spec:
   configurationRef: { name: neutron-config-tag, namespace: krateo-system }
   resource_type: networks           # networks, subnets, ports, routers, security-groups, floatingips, subnetpools, trunks
   resource_id: "<demo-net id>"      # e.g. the NeutronNetwork's status.network.id
-  tag: "cost-center=cc-1042"        # at most 255 characters, no "/"
+  tag: "cost-center=cc-1042"        # letters, digits and -_.:=@+, ; 1-255 characters; not "." or ".."
 ```
 
 | Verb | Call |
@@ -342,8 +342,12 @@ spec:
 | delete | `DELETE` the same: 204; a 404 means the tag or the resource is already gone, and the CR still finishes deleting |
 
 - **All three fields are immutable.** There is no update: the tag is its whole content. A changed value is a new tag,
-  so it is a new CR, and the old CR is deleted. In that order nothing is guaranteed, and if the new tag cannot be
-  set (Neutron allows 50 per resource) the old one is still removed and the new CR stays not Ready until it can.
+  so it is a new CR, and the old CR is deleted, in no guaranteed order. Neutron allows at most 50 tags per
+  resource: if the new tag cannot be set, the old one is still removed, so **for that time the resource carries
+  neither value**, and the new CR stays not Ready (the composition with it) until the tag can be set.
+- **Accepted characters.** `spec.tag` is the last segment of the URL path, so it accepts letters, digits and
+  `-_.:=@+,` only (Neutron itself accepts any string), and never `.` or `..`, which an HTTP client resolves as a
+  dot segment and which would address the resource itself. `spec.resource_id` accepts letters, digits and `-`.
 - **Drift.** A tag removed by hand is put back at the next resync.
 - **A tag that existed before the CR.** If someone had already set exactly this tag, the CR takes it over, and
   deleting the CR removes it, including a tag that predates it.
