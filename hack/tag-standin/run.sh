@@ -30,7 +30,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 GROUP=network.openstack.krateo.io
 mkdir -p "$OUT"
 
-pass=0; fail=0
+pass=0; fail=0; BRIDGE=""; PORT=""
 void() { echo "VOID: $*" | tee -a "$OUT/verdict.txt"; cleanup; exit 2; }
 ok()   { echo "PASS $*" | tee -a "$OUT/verdict.txt"; pass=$((pass+1)); }
 bad()  { echo "FAIL $*" | tee -a "$OUT/verdict.txt"; fail=$((fail+1)); }
@@ -42,18 +42,19 @@ cleanup() {
   done
   k delete neutrontags.$GROUP --all --wait=false >/dev/null 2>&1 || true
   helm -n "$NS" uninstall "$RELEASE" >/dev/null 2>&1 || true
-  k delete deploy/tag-standin svc/"$BRIDGE" cm/tag-standin secret/tag-standin-token --ignore-not-found >/dev/null 2>&1 || true
+  k delete deploy/tag-standin cm/tag-standin secret/tag-standin-token --ignore-not-found >/dev/null 2>&1 || true
+  [ -z "$BRIDGE" ] || k delete svc "$BRIDGE" --ignore-not-found >/dev/null 2>&1 || true
 }
 
 # The Service must carry the auth-bridge's own name and port, so the OpenAPI document's server URL resolves to the
 # stand-in. Both are read from the chart's own render, never typed here.
-read -r BRIDGE PORT < <(helm template "$RELEASE" "$CHART" -n "$NS" --set authBridge.enabled=true 2>"$OUT/render.err" | python3 -c '
+read -r BRIDGE PORT < <(helm template "$RELEASE" "$CHART" -n "$NS" --set authBridge.enabled=true --set authBridge.osInterface=internal 2>"$OUT/render.err" | python3 -c '
 import sys, yaml
 for d in yaml.safe_load_all(sys.stdin):
     if d and d.get("kind") == "Service" and d["metadata"]["name"].endswith("auth-bridge"):
         print(d["metadata"]["name"], d["spec"]["ports"][0]["port"]); break
 ')
-[ -n "${BRIDGE:-}" ] && [ -n "${PORT:-}" ] || void "could not render the auth-bridge Service name and port from $CHART (render.err)"
+[ -n "${BRIDGE:-}" ] && [ -n "${PORT:-}" ] || void "could not render the auth-bridge Service name and port from $CHART ($(head -c 600 "$OUT/render.err" 2>/dev/null))"
 
 # ---- the stand-in -------------------------------------------------------------------------------------------
 k create configmap tag-standin --from-file=standin.py="$HERE/standin.py" --dry-run=client -o yaml | k apply -f - >/dev/null \
