@@ -174,6 +174,14 @@ PY
 if grep -q '^resource_type {' "$OUT/crd-spec.txt" && grep -q '^resource_id {' "$OUT/crd-spec.txt" && grep -q '^tag {' "$OUT/crd-spec.txt"; then
   ok "1a the three path parameters are spec fields"
 else bad "1a the generated spec lacks a path parameter: $(tr '\n' ' ' < "$OUT/crd-spec.txt")"; fi
+# 1e: the observe's query parameters (id, tags) are mapped from spec.resource_id and spec.tag; they must not also
+#     appear as fields of their own, which would be a second, unconnected way to name the same thing.
+python3 -c '
+import json, sys
+v = [v for v in json.load(open(sys.argv[1]))["spec"]["versions"] if v.get("served")][0]
+print(" ".join(sorted(v["schema"]["openAPIV3Schema"]["properties"]["spec"]["properties"])))' "$OUT/crd.json" > "$OUT/spec-fields.txt"
+if [ "$(cat "$OUT/spec-fields.txt")" = "configurationRef resource_id resource_type tag" ]; then ok "1e the spec is exactly configurationRef, resource_id, resource_type, tag"
+else bad "1e spec fields: $(cat "$OUT/spec-fields.txt")"; fi
 si POST /_seed '{"api":"neutron","type":"networks","id":"net-1","tags":["team=blue"]}' >/dev/null
 if tagcr bad-type net-1 'x=y' | sed 's/resource_type: networks/resource_type: volumes/' | k apply -f - >"$OUT/1b.log" 2>&1; then
   bad "1b a resource_type outside the enum was ADMITTED"; k delete neutrontag bad-type --wait=false >/dev/null 2>&1
@@ -182,7 +190,7 @@ else ok "1b a resource_type outside the enum is refused at admission"; fi
 # 1d: names that would leave their own URL path segment are refused: the dot segments, a "/", and an id that
 #     is not letters, digits and "-" (an HTTP client resolves ".." and "x/.." would climb out of the id).
 refuse_n=0; admitted=""
-for f in 'tag=.' 'tag=..' 'tag=a/b' 'resource_id=..' 'resource_id=x/..' 'resource_id=net 1'; do
+for f in 'tag=.' 'tag=..' 'tag=a/b' 'tag=a,b' 'tag=a+b' 'resource_id=..' 'resource_id=x/..' 'resource_id=net 1'; do
   fld=${f%%=*}; val=${f#*=}
   if tagcr probe-refuse net-1 'x=y' | python3 -c 'import sys,yaml; d=yaml.safe_load(sys.stdin); d["spec"][sys.argv[1]]=sys.argv[2]; print(yaml.safe_dump(d))' "$fld" "$val" \
      | k apply --dry-run=server -f - >>"$OUT/1d.log" 2>&1; then admitted="$admitted [$fld=$val]"; else refuse_n=$((refuse_n+1)); fi
@@ -237,9 +245,26 @@ if [ "$nwhole" = 0 ] && [ "$nforeign" = 0 ]; then ok "3b $nreq requests, none on
 else bad "3b whole-set calls: $nwhole, writes to the foreign tag: $nforeign (see requests.json)"; fi
 
 # ---- 7: the network is gone, the CR must still delete --------------------------------------------------
+# The stand-in answers 500 to every .../tags call on a gone resource, as Neutron 2026.1 does (measured 2026-12-24),
+# so this passes only if the controller learns "gone" from the list and never needs the tag calls.
+n_before=$(si GET /_log | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')
 si POST /_drop '{"api":"neutron","type":"networks","id":"net-1"}' >/dev/null
 if k delete neutrontag t-cc-2 --timeout=240s >"$OUT/7.log" 2>&1; then ok "7 a CR whose network is gone finishes deleting"
 else bad "7 deleting t-cc-2 after its network vanished hung for 240s"; fi
+si GET /_log > "$OUT/requests-at-end.json"
+python3 - "$OUT/requests-at-end.json" "$n_before" > "$OUT/7b.txt" <<'PY'
+import json, re, sys
+log = json.load(open(sys.argv[1])); after = log[int(sys.argv[2]):]
+confirm = [r for r in log if r[0] == "GET" and re.match(r"^/v2\.0/[a-z-]+/[^/]+/tags/[^/]+$", r[1])]
+tagcalls_after = [r for r in after if "/tags" in r[1]]
+print(len(confirm), len(tagcalls_after), len(after))
+PY
+read -r nconfirm nafter nall < "$OUT/7b.txt"
+if [ "$nconfirm" = 0 ]; then ok "7b the controller never called GET .../tags/{tag} (the call Neutron answers 500 once the resource is gone)"
+else bad "7b $nconfirm GET .../tags/{tag} calls (see requests-at-end.json)"; fi
+if [ "$nafter" = 0 ] && [ "${nall:-0}" -gt 0 ]; then ok "7c after the network vanished: $nall requests, none on .../tags"
+elif [ "${nall:-0}" = 0 ]; then bad "7c no request at all after the network vanished: the release was not observed"
+else bad "7c $nafter calls on .../tags after the network vanished (each answers 500 on Neutron)"; fi
 
 k get neutrontags -o yaml > "$OUT/crs-at-end.yaml" 2>&1 || true
 k get events --sort-by=.lastTimestamp > "$OUT/events.txt" 2>&1 || true

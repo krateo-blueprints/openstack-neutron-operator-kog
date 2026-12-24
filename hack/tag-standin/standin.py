@@ -3,9 +3,17 @@
 
 It answers exactly the upstream paths and codes the tag kinds use, and keeps state in memory:
 
-  Neutron  /v2.0/{type}/{id}/tags/{tag}          PUT 201 | GET 204/404 | DELETE 204/404
-           /v2.0/{type}/{id}/tags                ANY -> 409 and logged: a whole-set call is a FINDING here,
-                                                 because the per-tag kind must never replace or clear the set
+  Neutron  /v2.0/{type}/{id}/tags/{tag}          PUT 201 | GET 204/404 | DELETE 204/404, and 500 on ANY method
+                                                 when the resource itself is gone: measured on Neutron 2026.1
+                                                 on 2026-12-24 (neutron/extensions/tagging.py _get_resource_info
+                                                 returns EMPTY_RESOURCE_INFO, then supported_resources[None]
+                                                 raises KeyError), although the api-ref says 404
+           /v2.0/{type}?id=<id>&tags=<t1,t2>     GET 200 {"<type, - as _>": [{"id", "tags"}]}: the resources with
+                                                 that id carrying ALL the listed tags (Neutron's filter splits
+                                                 `tags` on ","); an empty list when none, also for a gone id
+           /v2.0/{type}/{id}/tags                ANY -> 409 and logged (500 if the resource is gone): a whole-set
+                                                 call is a FINDING here, because the per-tag kind must never
+                                                 replace or clear the set
   Nova     [/v2.1[/<project>]]/servers/{id}/metadata/{key}   (the prefix is optional: a chart's paths are
   Cinder   [/v3[/<project>]]/volumes/{id}/metadata/{key}     relative to whatever endpoint it is given)
            PUT {"meta": {"<key>": "<value>"}} 200 (echoes it) | GET 200/404 | DELETE 204/404
@@ -16,7 +24,7 @@ carry exactly one key and it must equal the path's key (Nova's schema: minProper
 
 Control endpoints (never called by a controller; the harness uses them):
   GET  /_state                  every resource and its tags/metadata, as JSON
-  GET  /_log                    every request so far: [method, path, body]
+  GET  /_log                    every request so far: [method, path, body, query]
   POST /_seed {"api": "neutron"|"nova"|"cinder", "type": "networks", "id": "...", "tags": [...] | "meta": {...}}
                                 creates the resource (and its foreign tags or keys) as someone else would
   POST /_drop {"api": ..., "type": ..., "id": ...}         the resource disappears (deleted out of band)
@@ -39,6 +47,10 @@ LOG = []
 
 NEUTRON_ONE = re.compile(r"^/v2\.0/([a-z-]+)/([^/]+)/tags/([^/]+)$")
 NEUTRON_ALL = re.compile(r"^/v2\.0/([a-z-]+)/([^/]+)/tags$")
+NEUTRON_LIST = re.compile(r"^/v2\.0/([a-z-]+)$")
+NEUTRON_GONE = {"NeutronError": {"type": "HTTPInternalServerError", "message": "Request Failed: internal server error "
+                                 "while processing your request.", "detail": "stand-in: Neutron 2026.1 answers 500 "
+                                 "for a tag call on a deleted resource"}}
 NOVA_ONE = re.compile(r"^(?:/v2\.1(?:/[^/]+)?)?/servers/([^/]+)/metadata/([^/]+)$")
 NOVA_ALL = re.compile(r"^(?:/v2\.1(?:/[^/]+)?)?/servers/([^/]+)/metadata$")
 CINDER_ONE = re.compile(r"^(?:/v3(?:/[^/]+)?)?/volumes/([^/]+)/metadata/([^/]+)$")
@@ -76,13 +88,15 @@ class H(BaseHTTPRequestHandler):
             return "unparseable", raw.decode("utf-8", "replace")
 
     def _handle(self, method):
-        path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
+        split = urllib.parse.urlsplit(self.path)
+        path = urllib.parse.unquote(split.path)
+        query = urllib.parse.parse_qs(split.query)
         body, raw = self._body()
         if not path.startswith("/_"):
             with LOCK:
-                LOG.append([method, path, raw])
+                LOG.append([method, path, raw, split.query])
         with LOCK:
-            return self._route(method, path, body)
+            return self._route(method, path, body, query)
 
     # ---- control ----------------------------------------------------------------------------------------
     def _control(self, method, path, body):
@@ -120,7 +134,7 @@ class H(BaseHTTPRequestHandler):
         return self._send(404, {"error": "control: unknown %s" % path})
 
     # ---- the APIs ---------------------------------------------------------------------------------------
-    def _route(self, method, path, body):
+    def _route(self, method, path, body, query=None):
         if path.startswith("/_"):
             return self._control(method, path, body)
         m = NEUTRON_ONE.match(path)
@@ -128,7 +142,7 @@ class H(BaseHTTPRequestHandler):
             k = _key("neutron", m.group(1), m.group(2))
             tag = m.group(3)
             if k not in STATE:
-                return self._send(404, {"NeutronError": {"type": "NotFound", "message": "resource not found"}})
+                return self._send(500, NEUTRON_GONE)
             tags = STATE[k]["tags"]
             if method == "PUT":
                 if len(tag) > 255:
@@ -145,6 +159,17 @@ class H(BaseHTTPRequestHandler):
                 tags.discard(tag)
                 return self._send(204)
             return self._send(405)
+        m = NEUTRON_LIST.match(path)
+        if m and method == "GET":
+            typ = m.group(1)
+            ids = (query or {}).get("id", [])
+            want = set(t for v in (query or {}).get("tags", []) for t in v.split(",") if t)
+            items = [{"id": rid, "tags": sorted(v["tags"])} for (api, t, rid), v in sorted(STATE.items())
+                     if api == "neutron" and t == typ and (not ids or rid in ids) and want <= v["tags"]]
+            return self._send(200, {typ.replace("-", "_"): items})
+        m = NEUTRON_ALL.match(path)
+        if m and _key("neutron", m.group(1), m.group(2)) not in STATE:
+            return self._send(500, NEUTRON_GONE)
         if NEUTRON_ALL.match(path) or NOVA_ALL.match(path) or CINDER_ALL.match(path):
             return self._send(409, {"error": "stand-in: whole-set call refused; a per-key kind must never make it"})
         for rx, api, typ in ((NOVA_ONE, "nova", "servers"), (CINDER_ONE, "cinder", "volumes")):

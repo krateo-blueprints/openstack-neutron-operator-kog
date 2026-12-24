@@ -5,10 +5,21 @@ info:
     Hand-crafted OpenAPI 3.0 subset of the Neutron v2.0 tag API for ONE tag on ONE resource:
 
       - PUT    /v2.0/{resource_type}/{resource_id}/tags/{tag}   ("Add a tag", 201)
-      - GET    /v2.0/{resource_type}/{resource_id}/tags/{tag}   ("Confirm a tag", 204 if set, 404 if not)
       - DELETE /v2.0/{resource_type}/{resource_id}/tags/{tag}   ("Remove a tag", 204)
+      - GET    /v2.0/{resource_type}?id={resource_id}&tags={tag} (the resource's list, filtered by id and tag)
 
-    Paths and codes are the upstream API reference (neutron-lib api-ref/source/v2/tags.inc). Unlike the
+    Paths and codes are the upstream API reference (neutron-lib api-ref/source/v2/tags.inc, and the list
+    filters of api-ref/source/v2/networks.inc et al., which every taggable resource shares).
+
+    WHY THE OBSERVE IS A LIST, NOT "CONFIRM A TAG". GET .../tags/{tag} is documented as 204 or 404, and answers
+    so while the resource exists. Once the resource is deleted, Neutron 2026.1 (and master 8b7193b) answers 500
+    to every .../tags call, GET, PUT and DELETE alike: neutron/extensions/tagging.py _get_resource_info returns
+    EMPTY_RESOURCE_INFO for a missing resource, and _get_policy_action then reads supported_resources[None],
+    a KeyError. Measured on a real install on 2026-12-24. A controller that observed through that call could
+    never see a tag whose resource is gone as absent, so its CR could never finish deleting. The filtered list
+    answers 200 in both cases: the resource carrying the tag, or an empty list when the tag is not set or the
+    resource is gone. The RestDefinition's notFoundBody reads the empty list as absent, so a CR whose resource
+    is gone is released without calling the DELETE that would answer 500. Unlike the
     whole-set kinds (Neutron<Resource>Tags, PUT/DELETE .../tags), this kind writes exactly one tag and never
     reads, replaces or removes any other: tags set by anyone else on the same resource are left as they are.
     That is the property a platform needs when it mirrors its own tags onto resources other people also tag.
@@ -73,29 +84,22 @@ paths:
         in: path
         required: true
         description: |
-          The tag, by convention key=value: letters, digits and "-_.:=@+,", 1 to 255 characters, and not "." or
-          "..". Neutron itself accepts any string, but the tag is the last segment of the URL path, so this kind
-          accepts only characters that need no escaping there, and refuses the two dot segments, which an HTTP
-          client resolves (".../tags/.." would address the resource itself). Immutable: a different tag is a
-          different CR.
+          The tag, by convention key=value: letters, digits and "-_.:=", 1 to 255 characters, and not "." or
+          "..". Neutron itself accepts any string, but the tag is the last segment of the URL path and a query
+          value of the observe, so this kind accepts only characters that need no escaping in either. It refuses
+          "," (the list filter splits `tags` on it), and the two dot segments, which an HTTP client resolves
+          (".../tags/.." would address the resource itself). Every Kubernetes label value fits. Immutable: a
+          different tag is a different CR.
         schema:
           type: string
           minLength: 1
           maxLength: 255
-          pattern: '^[A-Za-z0-9_.:=@+,-]+$'
+          pattern: '^[A-Za-z0-9_.:=-]+$'
           x-kubernetes-validations:
             - rule: "self != '.' && self != '..'"
               message: "tag must not be '.' or '..': as a URL path segment it would address another object"
             - rule: "self == oldSelf"
               message: "tag is immutable: create a CR for the new tag and delete the old one"
-    get:
-      operationId: confirmTag
-      summary: Confirm a tag is set on the resource
-      responses:
-        '204':
-          description: The tag is set
-        '404':
-          description: The tag is not set, or the resource does not exist
     put:
       operationId: addTag
       summary: Add a tag on the resource
@@ -110,3 +114,60 @@ paths:
           description: The tag is removed
         '404':
           description: The tag was not set, or the resource does not exist
+  /v2.0/{resource_type}:
+    parameters:
+      - name: resource_type
+        in: path
+        required: true
+        description: The same parameter as on the tag path; both declare the same schema, so the CRD field is one.
+        schema:
+          type: string
+          enum:
+            - networks
+            - subnets
+            - ports
+            - routers
+            - security-groups
+            - floatingips
+            - subnetpools
+            - trunks
+          x-kubernetes-validations:
+            - rule: "self == oldSelf"
+              message: "resource_type is immutable: create another CR for another resource"
+    get:
+      operationId: listTaggedResource
+      summary: The resource with this id, if it carries this tag
+      description: >-
+        Neutron's list filters: `id` selects the resource and `tags` keeps it only if it carries the tag.
+        200 always; the list is empty when the tag is not set or the resource is gone.
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: tags
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            One key, the collection name with "-" as "_" (networks, security_groups, ...), holding the
+            matching resources.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      tags:
+                        type: array
+                        items:
+                          type: string

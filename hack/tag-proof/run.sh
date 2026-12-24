@@ -241,7 +241,11 @@ else bad "C5 deleting a CR after its volume vanished hung for 240s"; fi
 # ---- evidence ------------------------------------------------------------------------------------------------
 k get events --field-selector involvedObject.kind=NeutronTag -o wide > "$OUT/events-neutrontag.txt" 2>&1 || true
 k get events --field-selector involvedObject.kind=VolumeMetadataItem -o wide > "$OUT/events-volumemetadataitem.txt" 2>&1 || true
-k get pods -o name | grep -E 'neutrontag|volumemetadataitem' | while read -r p; do echo "== $p"; k logs "$p" --all-containers --tail=400; done > "$OUT/controllers.log" 2>&1 || true
+# The generated controllers are named rest-dynamic-controller-<release>-<kind>-controller-..., and the auth-bridges
+# <release>-<chart>-auth-bridge-...: select both by the two release names (the 2026-12-24 run matched neither, so
+# its logs were lost with the clean-up). The auth-bridge logs method, path and status only.
+k get pods -o name | grep -E "$RN|$RC" | while read -r p; do echo "== $p"; k logs "$p" --all-containers --tail=600; done > "$OUT/controllers.log" 2>&1 || true
+[ -s "$OUT/controllers.log" ] || echo "NOTE: no controller or auth-bridge log was found to keep" >> "$OUT/verdict.txt"
 cleanup
 echo "passed $pass, failed $fail" | tee -a "$OUT/verdict.txt"
 [ "$fail" = 0 ] || exit 1
