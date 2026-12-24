@@ -11,6 +11,16 @@ timestamp: 2026-11-18T00:00:00Z
 
 Curated history of notable changes and decisions. Newest first.
 
+## 0.6.0 — `NeutronTag`: one tag per CR, other tags untouched (#59)
+
+A new kind sets ONE tag on one network, subnet, port, router, security group, floating IP, subnet pool or trunk
+through Neutron's single-tag endpoints (`PUT`/`GET`/`DELETE /v2.0/{resource_type}/{resource_id}/tags/{tag}`), and
+never reads, replaces or removes another tag. That is what lets a platform copy its own tags (cost centre, owner,
+environment) onto resources other people tag too: one CR per tag. The whole-set kinds stay, and own every tag of
+their resource. `spec.tag` accepts letters, digits and `-_.:=@+,` and never `.` or `..` (a URL path segment an
+HTTP client would resolve, found in review). Measured against a stateful stand-in at oasgen-provider 1.18.0
+(`hack/tag-standin`) and on a real OpenStack (`hack/tag-proof`). A minor bump: a new kind, nothing existing changes.
+
 ## 0.5.0 — `authBridge` refuses unknown keys under plain helm (#56)
 
 `values.schema.json` closes `authBridge` with `additionalProperties: false`, so a mistyped key (say
