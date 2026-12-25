@@ -25,6 +25,15 @@ eight resources:
 | `resourceGroup` | string | `network.openstack.krateo.io` | Kubernetes API group for the generated CRD (GVK = `<resourceGroup>/v2-0`, the version oasgen-provider derives from the OAS `info.version` "2.0"; each `<Kind>Configuration` is `v1alpha1`). |
 | `resourceKind` | string | `Neutron<Resource>` | Generated CRD Kind. Prefixed `Neutron*` to avoid the crdgen Kind-vs-envelope-property collision. |
 
+**`tag.resourceGroup` is empty by default and then takes `network.resourceGroup`.** `tag` (NeutronTag) arrived
+in 0.6.0, after installations that set every kind's group already existed. Upgrading one of them renders the
+new chart once with the installation's OLD values, which name no group for `tag`. A fixed default put the kind
+in `network.openstack.krateo.io` on that render, the group cannot change once the CRD is generated, and the
+upgrade then failed on every retry (`ResourceGroup is immutable`). Following `network` gives it the
+installation's own group from the first render. Set `tag.resourceGroup` only to put NeutronTag in a different
+group from `network`, and do it on a fresh install: an installation that already went through the failed upgrade
+still has the kind in the default group.
+
 The resource blocks and their default Kinds:
 
 | Block | Neutron API | Default `resourceKind` |

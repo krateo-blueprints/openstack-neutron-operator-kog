@@ -46,7 +46,12 @@ restdefinitions:
   # platform can mirror its tags onto resources other people tag too. One CR per tag.
   tag:
     enabled: true
-    resourceGroup: network.openstack.krateo.io
+    # EMPTY ON PURPOSE: the group of `network` is used. This kind arrived in 0.6.0, after installations that set
+    # every kind's group already existed. Upgrading such an installation renders the new chart once with its OLD
+    # values, which say nothing about `tag`; a fixed default here created the kind in the default group, the group
+    # cannot change once the CRD is generated, and the upgrade then failed for good. Following `network` gives it
+    # the installation's own group on that first render. Set a group here only to put this kind somewhere else.
+    resourceGroup: ""
     resourceKind: NeutronTag
   port:
     enabled: true

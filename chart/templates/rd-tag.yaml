@@ -27,7 +27,8 @@ metadata:
     {{- include "openstack-neutron-operator-kog.labels" . | nindent 4 }}
 spec:
   oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-tag/tag.yaml
-  resourceGroup: {{ .Values.restdefinitions.tag.resourceGroup }}
+  {{- /* Empty means network's group: see the comment on restdefinitions.tag.resourceGroup in values.yaml. */}}
+  resourceGroup: {{ .Values.restdefinitions.tag.resourceGroup | default .Values.restdefinitions.network.resourceGroup }}
   resource:
     kind: {{ .Values.restdefinitions.tag.resourceKind }}
     verbsDescription:
