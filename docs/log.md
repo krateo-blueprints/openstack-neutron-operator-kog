@@ -11,6 +11,18 @@ timestamp: 2026-11-18T00:00:00Z
 
 Curated history of notable changes and decisions. Newest first.
 
+## 0.6.1 — `NeutronTag` takes the installation's group on upgrade (#61)
+
+`restdefinitions.tag.resourceGroup` now defaults to empty, which means `restdefinitions.network.resourceGroup`.
+An installation upgraded from a chart without NeutronTag renders the new chart with values that name no group for
+`tag`; the fixed default then created the kind in `network.openstack.krateo.io`, the group cannot change once the
+CRD is generated, and the upgrade failed on every retry (`ResourceGroup is immutable`). Measured on an upgrade kit
+(core-provider 2.13.184, oasgen-provider 1.18.0, a stand-in cloud): with the fix 5 of 5 starts kept the
+installation's group, also after going back to 0.4.1 and forward again, where 0.6.0 failed 4 of 4; no network was
+deleted. A first upgrade did not show the fault in that kit, even on 0.6.0. An installation created at 0.6.0 without
+a group for `tag` keeps NeutronTag in the default group: that default was stored in the Composition, and the
+upgrade is clean.
+
 ## 0.6.0 — `NeutronTag`: one tag per CR, other tags untouched (#59)
 
 A new kind sets ONE tag on one network, subnet, port, router, security group, floating IP, subnet pool or trunk

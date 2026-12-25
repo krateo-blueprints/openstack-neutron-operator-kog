@@ -48,11 +48,11 @@ stamps it from the git tag and ships the stamped file inside the chart package; 
 Applying the CompositionDefinition makes Krateo generate a Composition CRD via `crdgen`:
 
 - **group** = `composition.krateo.io`
-- **version** = chart version `0.6.0` → `v0-6-0`
+- **version** = chart version `0.6.1` → `v0-6-1`
 - **Kind** = PascalCase of the definition name (hyphens removed):
   `openstack-neutron-operator-kog` → `OpenstackNeutronOperatorKog`
 
-So the Composition CR is `composition.krateo.io/v0-6-0`, Kind `OpenstackNeutronOperatorKog`. Its
+So the Composition CR is `composition.krateo.io/v0-6-1`, Kind `OpenstackNeutronOperatorKog`. Its
 `spec` mirrors the chart values (see [configuration.md](configuration.md)); see
 [`examples/neutron-operator/composition.yaml`](../examples/neutron-operator/composition.yaml) for a complete instance. Creating this CR
 installs the operator layer (auth-bridge + RestDefinitions); it does not create any Neutron object.
