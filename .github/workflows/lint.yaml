@@ -107,6 +107,24 @@ jobs:
 
       # authBridge.osInterface has no default (#52): a render without it must FAIL naming the key, a wrong value
       # must fail the schema, and each allowed value must render into OS_INTERFACE unchanged.
+      - name: a kind added later takes the installation's group (upgrade race, NeutronTag)
+        run: |
+          set -euo pipefail
+          # An upgraded installation renders the new chart once with its OLD values, which name no group for a kind
+          # the old chart did not have. That first render must already use the installation's group, because the
+          # group cannot change once the CRD is generated. Three renders: the old values (network set, tag absent),
+          # the default, and an explicit group, which must still win.
+          grp() { helm template release chart --set authBridge.osInterface=public --show-only templates/rd-tag.yaml "$@" \
+                  | python3 -c 'import sys,yaml; print(yaml.safe_load(sys.stdin)["spec"]["resourceGroup"])'; }
+          fail=0
+          chk() { want=$1; shift; got=$(grp "$@"); if [ "$got" = "$want" ]; then echo "  ok   $want  ($*)"
+                  else echo "::error::rd-tag resourceGroup is '$got', want '$want' ($*)"; fail=1; fi; }
+          chk tenant.network.openstack.krateo.io --set restdefinitions.network.resourceGroup=tenant.network.openstack.krateo.io
+          chk network.openstack.krateo.io
+          chk other.example.io --set restdefinitions.network.resourceGroup=tenant.network.openstack.krateo.io \
+                               --set restdefinitions.tag.resourceGroup=other.example.io
+          exit $fail
+
       - name: authBridge.osInterface is required
         run: |
           set -u

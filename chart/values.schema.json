@@ -173,8 +173,8 @@
             },
             "resourceGroup": {
               "type": "string",
-              "description": "Kubernetes API group for the generated CRD (GVK = <resourceGroup>/v2-0, derived by oasgen-provider from the OAS info.version 2.0; the <Kind>Configuration is v1alpha1).",
-              "default": "network.openstack.krateo.io"
+              "description": "Kubernetes API group for the generated CRD (GVK = <resourceGroup>/v2-0). Empty (the default) means the group of restdefinitions.network, so an installation upgraded from a chart without this kind gets its own group, not the default one: the group cannot change once the CRD is generated.",
+              "default": ""
             },
             "resourceKind": {
               "type": "string",
