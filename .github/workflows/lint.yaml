@@ -130,12 +130,14 @@ jobs:
           set -euo pipefail
           # Each create verb of a kind without findby declares conflictNotCreated on .NeutronError.type (Neutron's
           # exception class name), so a quota refusal is retried instead of stranding the CR. A 409 that means the
-          # object EXISTS must never be listed: the create would be retried over it.
+          # object EXISTS, or that names an identity the CR set (our own earlier attempt may hold it), must never be listed.
           helm template release chart --set authBridge.osInterface=public > /tmp/r.yaml
           cat > /tmp/chk409.py <<'PY'
           import sys, yaml
           WANT = {"network", "subnet", "router", "port", "security-group", "security-group-rule", "floatingip"}
-          NEVER = {"SecurityGroupRuleExists", "SecurityGroupDefaultAlreadyExists", "PortBindingAlreadyExists", "Conflict"}
+          NEVER = {"SecurityGroupRuleExists", "SecurityGroupDefaultAlreadyExists", "PortBindingAlreadyExists", "Conflict",
+                   # an identity the CR sets: our own stored earlier attempt can be what holds it
+                   "IpAddressInUse", "MacAddressInUse", "VlanIdInUse", "TunnelIdInUse", "FlatNetworkInUse"}
           seen, bad = set(), []
           for d in yaml.safe_load_all(open(sys.argv[1])):
               if not d or d["kind"] != "RestDefinition":

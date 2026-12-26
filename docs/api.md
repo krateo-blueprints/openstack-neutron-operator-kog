@@ -410,16 +410,21 @@ exists. Each create verb therefore declares `conflictNotCreated`: when the 409 b
 
 | Kind | `NeutronError.type` values that mean "not created" |
 |------|---------------------------------------------------|
-| network | `OverQuota`, `VlanIdInUse`, `TunnelIdInUse`, `FlatNetworkInUse` |
 | subnet | `OverQuota`, `SubnetPoolQuotaExceeded`, `OverlappingAllocationPools`, `GatewayConflictWithAllocationPools`, `NetworkMTUSubnetConflict` |
-| router, security group, security-group rule | `OverQuota` |
-| port | `OverQuota`, `MacAddressInUse`, `IpAddressInUse`, `IpAddressGenerationFailure` |
+| network, router, security group, security-group rule | `OverQuota` |
+| port | `OverQuota`, `IpAddressGenerationFailure` |
 | floating IP | `OverQuota`, `IpAddressGenerationFailure` |
 
 The names are neutron-lib's and Neutron's own exception classes. **An "it exists" 409 is never listed.**
 `SecurityGroupRuleExists` is a 409 that means an identical rule already exists, possibly from this CR's own
-earlier attempt; listing it would retry the create over that rule. Any 409 not in the table, and every 5xx,
-stays ambiguous as before. The lint workflow refuses a render that lists an "it exists" type, with a planted
+earlier attempt; listing it would retry the create over that rule. **Nor is an `*InUse` type that names an
+identity the CR sets**: `IpAddressInUse` and `MacAddressInUse` (a port with a fixed address), `VlanIdInUse`,
+`TunnelIdInUse` and `FlatNetworkInUse` (a provider network). If an earlier create of the same CR was stored and
+its answer lost, our own object can be what holds that address or segment. "Not created, retry" would hide that
+it exists, and the retry could never succeed. The listed values are capacity refusals and checks within the
+request itself, which name no other object. A capacity refusal can still be caused by our own stored earlier
+attempt taking the last slot. Then the retry keeps reporting that refusal on the CR and never creates a second
+object. Any 409 not in the table, and every 5xx, stays ambiguous as before. The lint workflow refuses a render that lists an "it exists" type, with a planted
 control.
 
 `conflictNotCreated` needs oasgen-provider 1.6.0 or later. An older provider's RestDefinition schema does not
