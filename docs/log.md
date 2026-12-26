@@ -11,6 +11,19 @@ timestamp: 2026-11-18T00:00:00Z
 
 Curated history of notable changes and decisions. Newest first.
 
+## 0.6.3 — a create Neutron refused for capacity is retried (#69)
+
+A 409 on create used to leave the CR unresolved for good, because none of these kinds but `NeutronRouterInterface`
+can check whether the object exists. Each create verb now declares `conflictNotCreated` on `NeutronError.type`:
+a capacity refusal or a check within the request itself (`OverQuota`, and per kind `SubnetPoolQuotaExceeded`,
+`OverlappingAllocationPools`, `GatewayConflictWithAllocationPools`, `NetworkMTUSubnetConflict`,
+`IpAddressGenerationFailure`) stored nothing, so the create is retried. An "it exists" type and an `*InUse` type
+naming an identity the CR sets are never listed, and lint refuses a render that lists one. The CR's condition
+still shows only a bare 409, without the Neutron type. One case needs a check by hand: see
+[api.md](api.md), "A 409 on create". Takes effect with oasgen-provider 1.6.0 or later; an older one ignores the
+field. `0.6.2` was tagged on the same change but never published: the example still named 0.6.1, so the release
+check stopped it before any chart was pushed.
+
 ## 0.6.1 — `NeutronTag` takes the installation's group on upgrade (#61)
 
 `restdefinitions.tag.resourceGroup` now defaults to empty, which means `restdefinitions.network.resourceGroup`.
