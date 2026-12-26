@@ -152,5 +152,22 @@ The objects also appear in the OpenStack **Horizon** dashboard under **Network â
   `status.security_group_rule.status` never fill in: Neutron's subnet, security-group and
   security-group-rule objects have no `status` attribute. They stay declared only because
   oasgen-provider makes `additionalStatusFields` append-only (see [api.md](api.md)).
+- **Upgrade first, create objects of a new kind later.** Going back to a chart version that predates a
+  kind (below 0.6.0 for `NeutronTag`, below 0.3.0 for the three tag-set kinds) removes that kind's
+  RestDefinition. While objects of the kind exist, oasgen-provider refuses to remove the CRD, as
+  Kubernetes would refuse to lose them, and the RestDefinition stays deleting until those objects are
+  gone. Deleting them also removes their tags in Neutron. So take a new kind in two separate steps:
+  first upgrade the chart and watch it, then create the first object of the new kind. Until that second
+  step, going back is free. After it, roll forward rather than back.
+- **A create whose outcome is unknown stays unresolved.** If Neutron answers a create with an error that
+  does not prove the object was not created (a 5xx; how a 409 is classified is rest-dynamic-controller's
+  decision), the controller does not retry blindly: it must first confirm whether the object exists.
+  These kinds address an object only by the id Neutron returns, and none declares a `findby`, so that
+  check cannot answer. The CR stays not Ready, and its message says what to do: look in Neutron for the
+  object, delete it there if it exists, then remove the CR's `krateo.io/external-create-pending`
+  annotation or delete the CR. A lookup by name is deliberately not declared: Neutron names are not
+  unique, and rest-dynamic-controller also runs a `findby` on a new CR's first observe, so a name match
+  would adopt, and later delete, someone else's object. `NeutronRouterInterface` is the exception: it
+  declares a `findby`.
 - **Toggle resources you do not need** via `restdefinitions.<resource>.enabled=false` (see
   [configuration.md](configuration.md)) â€” fewer CRDs, less surface.
