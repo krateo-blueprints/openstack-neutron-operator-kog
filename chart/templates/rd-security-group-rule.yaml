@@ -24,6 +24,13 @@ spec:
       - action: create
         method: POST
         path: /v2.0/security-group-rules
+        # A 409 whose NeutronError.type is OverQuota was refused before anything was stored, so the create is
+        # retried instead of waiting on an existence check this kind cannot answer (no findby).
+        # SecurityGroupRuleExists is ALSO a 409 and means an identical rule EXISTS, possibly from this CR's own
+        # earlier attempt: it must never be listed, or the create is retried over an existing rule.
+        conflictNotCreated:
+          - path: .NeutronError.type
+            equals: [OverQuota]
       - action: get
         method: GET
         path: /v2.0/security-group-rules/{id}
