@@ -125,6 +125,45 @@ jobs:
                                --set restdefinitions.tag.resourceGroup=other.example.io
           exit $fail
 
+      - name: a 409 on create is classified only by exact Neutron types, never by an "it exists" type
+        run: |
+          set -euo pipefail
+          # Each create verb of a kind without findby declares conflictNotCreated on .NeutronError.type (Neutron's
+          # exception class name), so a quota refusal is retried instead of stranding the CR. A 409 that means the
+          # object EXISTS must never be listed: the create would be retried over it.
+          helm template release chart --set authBridge.osInterface=public > /tmp/r.yaml
+          cat > /tmp/chk409.py <<'PY'
+          import sys, yaml
+          WANT = {"network", "subnet", "router", "port", "security-group", "security-group-rule", "floatingip"}
+          NEVER = {"SecurityGroupRuleExists", "SecurityGroupDefaultAlreadyExists", "PortBindingAlreadyExists", "Conflict"}
+          seen, bad = set(), []
+          for d in yaml.safe_load_all(open(sys.argv[1])):
+              if not d or d["kind"] != "RestDefinition":
+                  continue
+              kind = d["metadata"]["name"].removeprefix("release-")
+              for v in d["spec"]["resource"]["verbsDescription"]:
+                  m = v.get("conflictNotCreated")
+                  if v["action"] != "create" or not m:
+                      if m: bad.append(f"{kind}: conflictNotCreated on {v['action']}")
+                      continue
+                  seen.add(kind)
+                  vals = {x for e in m for x in e["equals"]}
+                  if [e["path"] for e in m] != [".NeutronError.type"]: bad.append(f"{kind}: path {[e['path'] for e in m]}")
+                  if "OverQuota" not in vals: bad.append(f"{kind}: OverQuota missing")
+                  if vals & NEVER: bad.append(f"{kind}: lists {sorted(vals & NEVER)}")
+                  print(f"  ok   {kind}: {sorted(vals)}")
+          if seen != WANT: bad.append(f"kinds with a matcher {sorted(seen)}, want {sorted(WANT)}")
+          for b in bad: print(f"::error::{b}")
+          sys.exit(1 if bad else 0)
+          PY
+          python3 /tmp/chk409.py /tmp/r.yaml
+          # Control: the same render with an "it exists" type planted on the rule kind must be refused.
+          sed 's/equals: \[OverQuota\]$/equals: [OverQuota, SecurityGroupRuleExists]/' /tmp/r.yaml > /tmp/planted.yaml
+          grep -q SecurityGroupRuleExists /tmp/planted.yaml || { echo "::error::control: nothing was planted"; exit 1; }
+          if python3 /tmp/chk409.py /tmp/planted.yaml >/dev/null; then
+            echo "::error::control: a planted SecurityGroupRuleExists was not refused"; exit 1; fi
+          echo "  ok   control: a planted SecurityGroupRuleExists is refused"
+
       - name: authBridge.osInterface is required
         run: |
           set -u

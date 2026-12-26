@@ -399,6 +399,32 @@ declares only create / get / delete. To change a rule, delete and recreate the C
 identity of the attachment. Editing either on a live CR attaches the new pair and leaves the old one
 attached, so delete the CR (which detaches) and create a new one.
 
+### A 409 on create: which ones are retried
+
+None of these kinds but `NeutronRouterInterface` declares a `findby`, so after a create the controller
+cannot classify, it cannot check whether the object exists, and the CR stays unresolved (see
+[usage.md](usage.md), "Notes and constraints"). For the most frequent real refusal, a full quota, Neutron
+answers 409, and a 409 is ambiguous by default because some vendors answer it *because* the object now
+exists. Each create verb therefore declares `conflictNotCreated`: when the 409 body's `NeutronError.type`
+(Neutron's exception class name) is one of these exact values, nothing was stored and the create is retried.
+
+| Kind | `NeutronError.type` values that mean "not created" |
+|------|---------------------------------------------------|
+| network | `OverQuota`, `VlanIdInUse`, `TunnelIdInUse`, `FlatNetworkInUse` |
+| subnet | `OverQuota`, `SubnetPoolQuotaExceeded`, `OverlappingAllocationPools`, `GatewayConflictWithAllocationPools`, `NetworkMTUSubnetConflict` |
+| router, security group, security-group rule | `OverQuota` |
+| port | `OverQuota`, `MacAddressInUse`, `IpAddressInUse`, `IpAddressGenerationFailure` |
+| floating IP | `OverQuota`, `IpAddressGenerationFailure` |
+
+The names are neutron-lib's and Neutron's own exception classes. **An "it exists" 409 is never listed.**
+`SecurityGroupRuleExists` is a 409 that means an identical rule already exists, possibly from this CR's own
+earlier attempt; listing it would retry the create over that rule. Any 409 not in the table, and every 5xx,
+stays ambiguous as before. The lint workflow refuses a render that lists an "it exists" type, with a planted
+control.
+
+`conflictNotCreated` needs oasgen-provider 1.6.0 or later. An older provider's RestDefinition schema does not
+have the field, so it has no effect there and a 409 stays ambiguous.
+
 ### Status fields that never fill in
 
 `NeutronSubnet`, `NeutronSecurityGroup` and `NeutronSecurityGroupRule` list `<envelope>.status` in
