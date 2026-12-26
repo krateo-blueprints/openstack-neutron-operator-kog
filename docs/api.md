@@ -422,9 +422,15 @@ identity the CR sets**: `IpAddressInUse` and `MacAddressInUse` (a port with a fi
 `TunnelIdInUse` and `FlatNetworkInUse` (a provider network). If an earlier create of the same CR was stored and
 its answer lost, our own object can be what holds that address or segment. "Not created, retry" would hide that
 it exists, and the retry could never succeed. The listed values are capacity refusals and checks within the
-request itself, which name no other object. A capacity refusal can still be caused by our own stored earlier
-attempt taking the last slot. Then the retry keeps reporting that refusal on the CR and never creates a second
-object. Any 409 not in the table, and every 5xx, stays ambiguous as before. The lint workflow refuses a render that lists an "it exists" type, with a planted
+request itself, which name no other object. Any 409 not in the table, and every 5xx, stays ambiguous as before.
+
+**One case needs a check by hand.** A capacity refusal can also be caused by our own earlier create of the same
+CR, if that create was stored, its answer was lost, and the CR's unresolved state was then cleared by hand. Our
+lost object then holds the last quota slot or the last free address. The retry reports the refusal on the CR
+while the capacity stays full. Once a slot is freed, the retry succeeds, and there are two objects: the lost one,
+unmanaged and still billed, and the new one. So if a CR reports a quota or address refusal after an unresolved
+create was cleared, look in Neutron for an object with the CR's name before freeing capacity, and delete the
+lost one there. The lint workflow refuses a render that lists an "it exists" type, with a planted
 control.
 
 `conflictNotCreated` needs oasgen-provider 1.6.0 or later. An older provider's RestDefinition schema does not
