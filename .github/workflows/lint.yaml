@@ -21,7 +21,7 @@ jobs:
     uses: krateo-blueprints/charts/.github/workflows/pinned-uses.yaml@70095ab05f1c5dc6c8dd39d0b1fdbbc7382a841c # 1.4.3
 
   lint-docs:
-    uses: krateo-platformops/.github/.github/workflows/lint-docs.yaml@705b79c738b9ccb78b5070abfe344d3b18850e44 # 2.2.0
+    uses: krateo-platformops/.github/.github/workflows/lint-docs.yaml@39a100fdd15cb74def41ccfcb07151f1c6db7d17 # 3.15.0
 
   lint:
     runs-on: ubuntu-latest
