@@ -22,7 +22,8 @@ sources:
 maintainers:
   - name: krateo
 # The org's logo, pinned to a 40-hex commit of krateo-platformops/.github (org rule: an icon sits on an immutable
-# ref under krateo-platformops or krateo-blueprints). Never the unhyphenated org: it is a different, dead account.
+# ref under krateo-platformops or krateo-blueprints). Never the unhyphenated krateoplatformops: it is a separate,
+# older organization, where a name can be a transfer alias or a different repository with the same name.
 icon: https://raw.githubusercontent.com/krateo-platformops/.github/f3ec1b9a1b91c76c58a4957a17c19a72c1e852f1/brand/logo.svg
 annotations:
   krateo.io/category: network
