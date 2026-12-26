@@ -425,12 +425,14 @@ it exists, and the retry could never succeed. The listed values are capacity ref
 request itself, which name no other object. Any 409 not in the table, and every 5xx, stays ambiguous as before.
 
 **One case needs a check by hand.** A capacity refusal can also be caused by our own earlier create of the same
-CR, if that create was stored, its answer was lost, and the CR's unresolved state was then cleared by hand. Our
-lost object then holds the last quota slot or the last free address. The retry reports the refusal on the CR
-while the capacity stays full. Once a slot is freed, the retry succeeds, and there are two objects: the lost one,
-unmanaged and still billed, and the new one. So if a CR reports a quota or address refusal after an unresolved
-create was cleared, look in Neutron for an object with the CR's name before freeing capacity, and delete the
-lost one there. The lint workflow refuses a render that lists an "it exists" type, with a planted
+CR, if that create was stored, its answer was lost, and the CR's unresolved state was then cleared by hand without
+first deleting the lost object in Neutron, as the CR's message asks. Our lost object then holds the last quota
+slot or the last free address. The create is retried and refused again on every reconcile while the capacity
+stays full. Once a slot is freed, the retry succeeds, and there are two objects: the lost one, unmanaged and still
+billed, and the new one. The CR does not show which refusal it was: its condition says only
+`create failed: ... unexpected status: 409`, without the `NeutronError.type`, so look up the reason in Neutron
+(its quota usage, or its server log). So if a CR keeps failing with a 409 after an unresolved create was cleared,
+look in Neutron for an object with the CR's name before freeing capacity, and delete the lost one there. The lint workflow refuses a render that lists an "it exists" type, with a planted
 control.
 
 `conflictNotCreated` needs oasgen-provider 1.6.0 or later. An older provider's RestDefinition schema does not
