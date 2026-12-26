@@ -25,6 +25,14 @@ spec:
       - action: create
         method: POST
         path: /v2.0/security-groups
+        # A 409 whose NeutronError.type is one of these was refused before anything was stored, so the create
+        # is retried instead of waiting on an existence check this kind cannot answer (no findby). Exact
+        # neutron-lib / Neutron exception class names. Never list an "it exists" type (SecurityGroupRuleExists), nor
+        # an *InUse type naming an identity the CR sets (a fixed IP or MAC, a VLAN or tunnel id, a flat physical
+        # network): our own stored earlier attempt can be what holds it.
+        conflictNotCreated:
+          - path: .NeutronError.type
+            equals: [OverQuota]
       - action: get
         method: GET
         path: /v2.0/security-groups/{id}

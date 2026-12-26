@@ -160,8 +160,8 @@ The objects also appear in the OpenStack **Horizon** dashboard under **Network â
   first upgrade the chart and watch it, then create the first object of the new kind. Until that second
   step, going back is free. After it, roll forward rather than back.
 - **A create whose outcome is unknown stays unresolved.** If Neutron answers a create with an error that
-  does not prove the object was not created (a 5xx; how a 409 is classified is rest-dynamic-controller's
-  decision), the controller does not retry blindly: it must first confirm whether the object exists.
+  does not prove the object was not created (a 5xx, or a 409 other than those listed in
+  [api.md](api.md), "A 409 on create"), the controller does not retry blindly: it must first confirm whether the object exists.
   These kinds address an object only by the id Neutron returns, and none declares a `findby`, so that
   check cannot answer. The CR stays not Ready, and its message says what to do: look in Neutron for the
   object, delete it there if it exists, then remove the CR's `krateo.io/external-create-pending`
