@@ -94,8 +94,7 @@ helm upgrade --install neutron-kog \
 
 > [!IMPORTANT]
 > **Install once per cluster, by one route: the chart or the Composition, not
-> both.** A second installation would create a second RestDefinition for the same
-> group and kind.
+> both.**
 
 Or install it as a Krateo Composition:
 
