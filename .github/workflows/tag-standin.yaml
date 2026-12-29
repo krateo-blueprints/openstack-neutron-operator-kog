@@ -9,8 +9,8 @@ name: tag-standin
 # answers Neutron's own single-tag paths and codes (GET 204/404 with no body, PUT 201, DELETE 204/404), and
 # answers any whole-set call (.../tags) with 409 and logs it, so the run also proves none is made.
 #
-# The default version is oasgen-provider 1.24.0: updating to it is recommended. It passed this run before it
-# became the default (run 51969524646, 14 PASS, the same set as on 1.18.0); it is not a version chosen to
+# The default version is oasgen-provider 1.24.2: updating to it is recommended. It passed this run before it
+# became the default (run 52471784037, 14 PASS, the same set as on 1.18.0); it is not a version chosen to
 # make the run pass. Exit 2 of the script (could not measure) fails the
 # job like exit 1, with a VOID line in the verdict, so a broken setup is never read as a pass.
 on:
@@ -24,16 +24,16 @@ on:
   workflow_dispatch:
     inputs:
       oasgen:
-        description: "oasgen-provider version (default: 1.24.0)"
+        description: "oasgen-provider version (default: 1.24.2)"
         required: false
-        default: "1.24.0"
+        default: "1.24.2"
 
 permissions:
   contents: read
 
 env:
   NS: krateo-system
-  OASGEN_VERSION: ${{ inputs.oasgen || '1.24.0' }}
+  OASGEN_VERSION: ${{ inputs.oasgen || '1.24.2' }}
 
 jobs:
   standin:
