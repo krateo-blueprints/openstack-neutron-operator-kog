@@ -1,6 +1,6 @@
 # Publishes this repository's chart, openstack-neutron-operator-kog, on a release tag: to GHCR, then the
 # same bytes to the krateo-blueprints helm index the Marketplace installs from (PUBLISHING.md rule 1).
-# One call to the org's shared release-oci 2.3.2 does both (REPOSITORY.md R5); this file supplies the
+# One call to the org's shared release-oci 3.21.0 does both (REPOSITORY.md R5); this file supplies the
 # triggers, the OCI path, the index channel and the token. The checks only this repository can make run
 # first, in `preflight`.
 #
@@ -88,7 +88,7 @@ jobs:
             || { echo "::error::compositiondefinition.yaml must install version CHART_VERSION"; exit 1; }
           echo "version, appVersion and the CompositionDefinition's version are CHART_VERSION"
 
-  # The org's shared release, 2.3.2. Before anything is pushed it runs the release preflight (a plain
+  # The org's shared release, 3.21.0. Before anything is pushed it runs the release preflight (a plain
   # X.Y.Z version, PUBLISHING.md rules 12-13, and this repository's hack/release-preflight hook), checks
   # the index token's presence and shape, ships compositiondefinition.yaml inside the package and verifies
   # it installs this chart at this version, and passes the package through the index's content gate
@@ -97,7 +97,7 @@ jobs:
   # PACKAGES_TOKEN, an org-wide write token. A manual run defaults to dry_run.
   release-oci:
     needs: preflight
-    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@ce0789323d6a51a9928d574b420a0e57385c1498 # 2.3.2
+    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@085c20922c85d23f6c59aad6912e175ffb62b1e3 # 3.21.0
     permissions:
       contents: read
       packages: write
@@ -105,6 +105,8 @@ jobs:
       chart_version: ${{ needs.preflight.outputs.version }}
       oci_repo: oci://ghcr.io/krateo-blueprints/charts
       index_channel: blueprints
+      # Since release-oci 3.0.0 this input is a string (auto | true | false); the expression below is the literal
+      # true or false on every event (false on a tag push: publish), so behaviour is as under 2.3.2.
       dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     secrets:
       charts_publish_token: ${{ secrets.PACKAGES_TOKEN }}
