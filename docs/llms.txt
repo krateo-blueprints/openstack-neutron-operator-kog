@@ -1,5 +1,5 @@
-# openstack-neutron-operator-kog — LLM doc index (pinned: 0.2.1)
-# One line per file; regenerate the pin on release. The chart version is
+# openstack-neutron-operator-kog: LLM doc index. Read the files at the tag you run.
+# One line per file, its path from the repository root.
 # CompositionDefinition.spec.chart.version and equals Chart.yaml version/appVersion — one tag
 # covers the chart and these docs.
 docs/index.md: the map — what the blueprint is, the doc bundle, the repo layout, the resource table
