@@ -290,6 +290,17 @@
         }
       }
     },
+    "createOnlyPolicy": {
+      "type": "object",
+      "description": "A ValidatingAdmissionPolicy (Kubernetes >= 1.30) per kind that refuses an edit to a field OpenStack fixes when it creates the resource, once the resource exists.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Render the policies. Turn off on a cluster older than 1.30.",
+          "default": true
+        }
+      }
+    },
     "authBridge": {
       "type": "object",
       "additionalProperties": false,

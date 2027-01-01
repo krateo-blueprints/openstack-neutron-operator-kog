@@ -57,6 +57,12 @@ The resource blocks and their default Kinds:
 | `tagUniquenessPolicy.enabled` | `true` | Render a `ValidatingAdmissionPolicy` and binding per enabled tag kind: `metadata.name` must equal `spec.<resource>_id`, and that id is immutable, so a resource has one owner of its tag set. Needs Kubernetes >= 1.30. |
 | `tagUniquenessPolicy.namespace` | `""` | When set, tag CRs are admitted only in this namespace, which also stops one resource being tagged from two namespaces. |
 
+## `createOnlyPolicy`
+
+| Value | Default | Meaning |
+|-------|---------|---------|
+| `createOnlyPolicy.enabled` | `true` | Render a `ValidatingAdmissionPolicy` and binding for networks, subnets, ports and floating IPs: an edit to a field OpenStack fixes at creation is refused once the resource exists (see [api.md](api.md#create-only-fields)). Needs Kubernetes >= 1.30. |
+
 Example — install only networks and subnets:
 
 ```yaml

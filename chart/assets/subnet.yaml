@@ -16,6 +16,7 @@ components:
       type: http
       scheme: bearer
   schemas:
+    # CREATE body. network_id, cidr and ip_version are create-only (see SubnetUpdateSpec).
     SubnetSpec:
       type: object
       required:
@@ -26,12 +27,13 @@ components:
           type: string
         network_id:
           type: string
-          description: "Parent network ID."
+          description: "Parent network ID. Create-only."
         cidr:
           type: string
+          description: "Address range in CIDR form. Create-only."
         ip_version:
           type: integer
-          description: "4 or 6."
+          description: "4 or 6. Create-only."
         gateway_ip:
           type: string
           description: "Gateway address. Omit for Neutron's default (the first address of the cidr); set it to the physical router's address on an external subnet."
@@ -54,6 +56,36 @@ components:
           type: array
           items:
             type: string
+    # UPDATE body: every attribute of SubnetSpec that Neutron lets a PUT carry. Neutron answers 400 "Cannot update
+    # read-only attribute" to a PUT that names network_id, cidr or ip_version, even with the value it already has
+    # (allow_put False in neutron-lib stable/2026.1 neutron_lib/api/definitions/subnet.py; the refusal is
+    # neutron/api/v2/base.py prepare_request_body). They are absent on purpose: the update is then built without
+    # them, and compareScope: updatable (rd-subnet.yaml) does not compare them as drift.
+    SubnetUpdateSpec:
+      type: object
+      properties:
+        name:
+          type: string
+        gateway_ip:
+          type: string
+        enable_dhcp:
+          type: boolean
+        allocation_pools:
+          type: array
+          items:
+            type: object
+            required:
+              - start
+              - end
+            properties:
+              start:
+                type: string
+              end:
+                type: string
+        dns_nameservers:
+          type: array
+          items:
+            type: string
     SubnetCreateRequest:
       type: object
       required:
@@ -61,6 +93,13 @@ components:
       properties:
         subnet:
           $ref: '#/components/schemas/SubnetSpec'
+    SubnetUpdateRequest:
+      type: object
+      required:
+        - subnet
+      properties:
+        subnet:
+          $ref: '#/components/schemas/SubnetUpdateSpec'
     SubnetSummary:
       type: object
       properties:
@@ -133,7 +172,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SubnetCreateRequest'
+              $ref: '#/components/schemas/SubnetUpdateRequest'
       responses:
         '200':
           description: OK

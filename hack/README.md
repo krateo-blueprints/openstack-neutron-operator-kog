@@ -64,6 +64,11 @@ RestDefinition unless it declares `compareScope: updatable` (rest-dynamic-contro
 self-tests by mutating a RestDefinition with and without the declaration, and refuses to pass when no
 RestDefinition has a create-only field to test against.
 
+It also refuses an update body that declares an attribute Neutron marks `allow_put: False` (`READ_ONLY` in the
+script, from neutron-lib): Neutron answers 400 to the whole PUT, so no edit of that kind would ever arrive. And it
+requires, for each kind with create-only fields, a policy that refuses an edit to exactly those fields
+(`chart/templates/vap-create-only.yaml`).
+
 ## validate-tag-kinds.py
 
 A tag-set kind (`NeutronNetworkTags`, `NeutronSubnetTags`, `NeutronRouterTags`) detects drift through three

@@ -70,8 +70,9 @@ Neutron returns tags in is not drift.
 CI reads this minimum (`hack/validate-findby-identifiers.py`), so keep it the one place the version
 is stated.
 
-The tag kinds' one-owner guard is a `ValidatingAdmissionPolicy`, so the cluster must be **Kubernetes >= 1.30**
-(GA there); on an older one install with `--set tagUniquenessPolicy.enabled=false`.
+The tag kinds' one-owner guard and the refusal of an edit to a create-only field are `ValidatingAdmissionPolicy`
+objects, so the cluster must be **Kubernetes >= 1.30** (GA there); on an older one install with
+`--set tagUniquenessPolicy.enabled=false --set createOnlyPolicy.enabled=false`.
 
 Prerequisite — the Krateo KOG provider in the cluster:
 

@@ -21,6 +21,10 @@ spec:
       # append-only: removing a shipped entry would make `helm upgrade` fail on every existing
       # install. hack/validate-status-fields.py allowlists exactly this entry.
       - subnet.status
+    # Drift is compared only on what the update body can carry: network_id, cidr and ip_version cannot be updated in Neutron, so a
+    # difference there is one no PUT can fix. vap-create-only.yaml refuses an edit to them.
+    # hack/validate-create-only-fields.py refuses a create-only field without this.
+    compareScope: updatable
     verbsDescription:
       - action: create
         method: POST

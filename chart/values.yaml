@@ -80,6 +80,13 @@ tagUniquenessPolicy:
   # resource tagged from two namespaces). Empty allows any namespace.
   namespace: ""
 
+# Fields OpenStack fixes when it creates the resource (a subnet's cidr, network_id and ip_version, a port's network_id,
+# a floating IP's floating_network_id, a network's provider:* attributes). With this on, a ValidatingAdmissionPolicy
+# (Kubernetes >= 1.30) refuses an edit to one of them on an object whose resource exists, and names the field. Without
+# it such an edit is accepted and changes nothing in OpenStack. Turn it off on an older cluster.
+createOnlyPolicy:
+  enabled: true
+
 # auth-bridge: a stateless Keystone-auth reverse proxy (openstacksdk). It
 # auto-refreshes the token and works in-cluster (no public-DNS resolver trap).
 # The generated controller's plain-HTTP calls go here; the proxy injects a fresh

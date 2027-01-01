@@ -143,6 +143,8 @@ The objects also appear in the OpenStack **Horizon** dashboard under **Network â
 
 - **One namespace.** Keep the Secret, the Configuration CRs and the Neutron CRs in the same namespace
   used to install (default `krateo-system`).
+- **Some fields cannot be changed after creation**, for example a subnet's `cidr`. An edit is refused and the
+  message names the field; the list is in [api.md](api.md#create-only-fields).
 - **Security-group rules are immutable.** To change a `NeutronSecurityGroupRule`, delete and recreate
   the CR.
 - **Router interfaces are immutable.** `spec.router_id` and `spec.subnet_id` are the identity of a
