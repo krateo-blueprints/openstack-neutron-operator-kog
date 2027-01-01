@@ -1,10 +1,19 @@
 {{- if .Values.restdefinitions.tag.enabled }}
+{{- /*
+  KEPT ON PURPOSE. The controller reads this document for every call, also for the DELETE that removes a tag.
+  A chart before 0.6.0 has no such kind, so going back to it while NeutronTag objects exist makes Helm remove everything of this kind that
+  is not kept. The RestDefinition, its CRD, its controller and the controller's rights wait until the last object
+  is gone (oasgen-provider holds the RestDefinition with a finalizer); a ConfigMap waits for nothing, and without
+  it no object can finish deleting. hack/validate-kept-configmaps.py refuses a kind added later without this.
+*/}}
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: {{ .Release.Name }}-tag
   labels:
     {{- include "openstack-neutron-operator-kog.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
 data:
   tag.yaml: |
 {{ tpl (.Files.Get "assets/tag.yaml") . | indent 4 }}
