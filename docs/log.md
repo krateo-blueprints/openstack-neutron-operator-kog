@@ -11,6 +11,17 @@ timestamp: 2026-11-18T00:00:00Z
 
 Curated history of notable changes and decisions. Newest first.
 
+## 0.6.4 — the ConfigMap of `NeutronTag` survives going back a version
+
+- **Why:** going back to a chart before 0.6.0 while `NeutronTag` objects exist left them in deletion for good
+  (`configmaps "<release>-tag" not found`). The older chart does not have the kind, so Helm removed its ConfigMap,
+  and the controller reads that document for the delete call. Everything else the delete needs stays: oasgen-provider
+  holds the RestDefinition, the CRD, the controller and its rights until the last object is gone, and the auth-bridge,
+  the credentials and the `NeutronTagConfiguration` belong to both versions or to the installation.
+- **What:** `helm.sh/resource-policy: keep` on that ConfigMap. It also stays after an uninstall; the README says how to
+  remove it. The kind, its CRD and the calls to OpenStack do not change.
+- **Gate:** `hack/validate-kept-configmaps.py` refuses a kind added after 0.4.1 whose ConfigMap is not kept.
+
 ## 0.6.3 — a create Neutron refused for capacity is retried (#69)
 
 A 409 on create used to leave the CR unresolved for good, because none of these kinds but `NeutronRouterInterface`

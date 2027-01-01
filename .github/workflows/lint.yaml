@@ -105,6 +105,11 @@ jobs:
       - name: tag kinds keep the declarations that make their drift detectable
         run: python3 hack/validate-tag-kinds.py chart
 
+      # Going back to a chart without a kind removes the kind's ConfigMap, which the controller needs to delete the
+      # objects still there. Every kind added after 0.4.1 must have it kept; plants its own faults.
+      - name: a kind added later keeps its OpenAPI ConfigMap on a way back (hack/validate-kept-configmaps.py)
+        run: python3 hack/validate-kept-configmaps.py chart
+
       # authBridge.osInterface has no default (#52): a render without it must FAIL naming the key, a wrong value
       # must fail the schema, and each allowed value must render into OS_INTERFACE unchanged.
       - name: a kind added later takes the installation's group (upgrade race, NeutronTag)

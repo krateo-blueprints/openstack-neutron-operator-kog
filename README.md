@@ -115,6 +115,26 @@ All configuration is [`chart/values.yaml`](chart/values.yaml), typed by
 
 Full reference: [docs/configuration.md](docs/configuration.md).
 
+## Going back a version, and uninstalling
+
+Delete the `NeutronTag` objects first and wait until they are gone; then go back to a chart before 0.6.0, or
+uninstall. If you went back with some still there, delete them before you go forward again: the kind's
+`RestDefinition` is already being deleted and goes away with the last object.
+
+**One ConfigMap stays on purpose:** `<release>-tag`, the OpenAPI document of `NeutronTag`. The controller needs
+it to delete the objects that are still there, so Helm leaves it in place (`helm.sh/resource-policy: keep`) when you
+go back to a chart before 0.6.0, switch the kind off, or uninstall. It holds no credential and runs nothing. The
+same release takes it over when it has the kind again; an install under another name or in another namespace is not
+affected. Once no `NeutronTag` is left, remove it:
+
+```bash
+kubectl -n <namespace> get configmap -l app.kubernetes.io/name=openstack-neutron-operator-kog   # what is there
+kubectl -n <namespace> delete configmap <release>-tag
+```
+
+Versions 0.6.0 to 0.6.3 do not have this. Before going back from one of them, set it on the installed ConfigMap:
+`kubectl -n <namespace> annotate configmap <release>-tag helm.sh/resource-policy=keep`.
+
 ## Examples
 
 - [examples/neutron-operator](examples/neutron-operator/README.md) — install the operator as a

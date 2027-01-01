@@ -47,6 +47,13 @@ The top-level README holds exactly one declaration:
 - **Refused:** no declaration, more than one, a floor below 0.52.0, an exclusion at or below the floor
   (it excludes nothing), and a duplicate exclusion.
 
+## validate-kept-configmaps.py
+
+Refuses a kind added after 0.4.1 whose OpenAPI ConfigMap lacks `helm.sh/resource-policy: keep`. Going back to a
+chart without the kind would remove that ConfigMap, and the objects still there could never finish deleting. The
+kinds 0.4.1 already had are listed in the script (`BASELINE`); a new kind gets the annotation, never a line there.
+It switches every kind on, and plants its own faults: the annotation missing, the value `Keep`, a new kind without it.
+
 ## validate-create-only-fields.py
 
 A property the create body declares and the update body does not is create-only (`NeutronNetwork`'s
