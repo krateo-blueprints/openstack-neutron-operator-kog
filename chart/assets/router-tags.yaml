@@ -91,6 +91,8 @@ paths:
       operationId: replaceRouterTags
       summary: Replace all tags of a router
       tags: [v2.0/routers]
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       requestBody:
         required: true
         content:
@@ -108,6 +110,8 @@ paths:
       operationId: deleteRouterTags
       summary: Remove all tags of a router
       tags: [v2.0/routers]
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       responses:
         '204':
           description: Deleted

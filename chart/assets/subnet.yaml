@@ -128,6 +128,8 @@ paths:
       tags: [v2.0/subnets]
       security:
         - bearer: []
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       requestBody:
         required: true
         content:
@@ -167,6 +169,8 @@ paths:
       tags: [v2.0/subnets]
       security:
         - bearer: []
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       requestBody:
         required: true
         content:
@@ -186,6 +190,8 @@ paths:
       tags: [v2.0/subnets]
       security:
         - bearer: []
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       responses:
         '204':
           description: Deleted

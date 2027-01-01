@@ -63,3 +63,17 @@ headers before forwarding to .Values.authBridge.upstreamUrl.
 {{- define "openstack-neutron-operator-kog.authBridgeUrl" -}}
 http://{{ include "openstack-neutron-operator-kog.authBridgeName" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.authBridge.service.port }}
 {{- end -}}
+
+{{- /* The optional header parameter of every writing call (create, update, delete), included by the OpenAPI documents in assets/.
+       It becomes the field spec.X-Openstack-Request-Id of each kind. Reads do not declare it, so they never carry it. */}}
+{{- define "openstack-neutron-operator-kog.requestIdParameter" -}}
+- name: X-Openstack-Request-Id
+  in: header
+  required: false
+  description: |
+    Optional. The global request id OpenStack writes into its own log and audit records for the calls that create, change
+    and delete this resource; the periodic reads do not carry it. It is a label for finding records, not a proof of who asked.
+  schema:
+    type: string
+    pattern: '^req-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$'
+{{- end }}
