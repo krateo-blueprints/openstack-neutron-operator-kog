@@ -77,6 +77,9 @@ func ntpPolicies(docs []map[string]interface{}) map[string]ntpPolicy {
 				slug = s
 			}
 		}
+		if slug == "" {
+			continue // not a tag kind's policy: the chart renders create-only policies too
+		}
 		p := ntpPolicy{param: slug + "_id"}
 		rr := spec["matchConstraints"].(map[string]interface{})["resourceRules"].([]interface{})[0].(map[string]interface{})
 		for _, r := range rr["resources"].([]interface{}) {

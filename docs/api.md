@@ -165,6 +165,8 @@ value it already has: 400 "Cannot update read-only attribute" (`allow_put: False
   value, once the resource exists (`status.<envelope>.id` is set). Before that it is accepted, so that a create
   Neutron refused can be corrected. This needs Kubernetes >= 1.30; with `createOnlyPolicy.enabled: false` such an
   edit is accepted and changes nothing in OpenStack.
+- `NeutronSecurityGroupRule` and `NeutronRouterInterface` have no such policy. An edit to one is accepted and nothing is
+  sent; the object stays `Ready`, and for a rule its `Ready` condition then has the reason `UpdateNotDeclared`.
 - **To take a value away, set it to empty.** A field removed from the spec is not sent, and Neutron keeps what it
   has: to remove a subnet's DNS servers write `dns_nameservers: []`.
 - After an update the condition `UpdateBodyComplete` is `False` and names the create-only fields that were left out.
