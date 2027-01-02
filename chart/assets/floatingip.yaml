@@ -27,6 +27,8 @@ components:
           description: "External network ID to allocate from. Create-only."
         port_id:
           type: string
+          nullable: true
+          description: "The port the address is attached to. null releases it."
         fixed_ip_address:
           type: string
         description:
@@ -40,6 +42,7 @@ components:
       properties:
         port_id:
           type: string
+          nullable: true
         fixed_ip_address:
           type: string
         description:
