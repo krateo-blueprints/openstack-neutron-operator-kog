@@ -11,7 +11,9 @@ timestamp: 2026-11-18T00:00:00Z
 
 Curated history of notable changes and decisions. Newest first.
 
-## 0.6.5 — a subnet, a port and a floating IP can be changed; a request identifier
+## 0.6.6 — a subnet, a port and a floating IP can be changed; a request identifier
+
+0.6.5 was tagged but never published: its examples still named the version before it, and the release check refused it.
 
 - **Why:** the update of these three kinds reused the create body, so every PUT carried `cidr`, `network_id` and
   `ip_version` (or `network_id`, or `floating_network_id`). Neutron refuses such a PUT as a whole (400 "Cannot update
