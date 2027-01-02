@@ -83,6 +83,18 @@ rejects with "no matches for kind".
 | `NeutronSubnetTags` | `/v2.0/subnets/{subnet_id}/tags` | create / get / update / delete | none — flat `spec.subnet_id` + `spec.tags` |
 | `NeutronRouterTags` | `/v2.0/routers/{router_id}/tags` | create / get / update / delete | none — flat `spec.router_id` + `spec.tags` |
 
+### Request identifier
+
+Every kind has one optional field outside the envelope, `spec.X-Openstack-Request-Id`: `req-` followed by a UUID.
+It is sent as the header of the same name with the calls that create, change and delete the resource, and OpenStack
+records it as the global request id next to its own, so those calls can be found in its logs. The periodic reads do
+not carry it. Anyone who may write the object can put any identifier in it: it is a label for finding records, not a
+proof of who asked.
+
+Set it when the object is created. Adding or changing it later is not applied, and an object whose update compares
+only the fields that can be changed (`compareScope: updatable`) then reports `Ready=False` until the change is taken
+back.
+
 ### Envelope-shaped spec and status
 
 Neutron wraps payloads in a single-key envelope, and the CR mirrors that. For `NeutronNetwork`:

@@ -11,7 +11,7 @@ timestamp: 2026-11-18T00:00:00Z
 
 Curated history of notable changes and decisions. Newest first.
 
-## 0.6.5 — a subnet, a port and a floating IP can be changed
+## 0.6.5 — a subnet, a port and a floating IP can be changed; a request identifier
 
 - **Why:** the update of these three kinds reused the create body, so every PUT carried `cidr`, `network_id` and
   `ip_version` (or `network_id`, or `floating_network_id`). Neutron refuses such a PUT as a whole (400 "Cannot update
@@ -27,6 +27,9 @@ Curated history of notable changes and decisions. Newest first.
   set `createOnlyPolicy.enabled: false` too.
 - **Gate:** `hack/validate-create-only-fields.py` now refuses an update body that declares an attribute Neutron marks
   read-only, and a policy that does not guard exactly the create-only fields.
+- **New:** every kind has the optional field `spec.X-Openstack-Request-Id`, sent with the calls that create, change
+  and delete the resource, which OpenStack records as the global request id (see
+  [api.md](api.md#request-identifier)).
 
 ## 0.6.4 — the ConfigMap of `NeutronTag` survives going back a version
 
