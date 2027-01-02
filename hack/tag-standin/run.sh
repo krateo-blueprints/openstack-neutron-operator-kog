@@ -180,7 +180,7 @@ python3 -c '
 import json, sys
 v = [v for v in json.load(open(sys.argv[1]))["spec"]["versions"] if v.get("served")][0]
 print(" ".join(sorted(v["schema"]["openAPIV3Schema"]["properties"]["spec"]["properties"])))' "$OUT/crd.json" > "$OUT/spec-fields.txt"
-if [ "$(cat "$OUT/spec-fields.txt")" = "configurationRef resource_id resource_type tag" ]; then ok "1e the spec is exactly configurationRef, resource_id, resource_type, tag"
+if [ "$(cat "$OUT/spec-fields.txt")" = "X-Openstack-Request-Id configurationRef resource_id resource_type tag" ]; then ok "1e the spec is exactly X-Openstack-Request-Id, configurationRef, resource_id, resource_type, tag"
 else bad "1e spec fields: $(cat "$OUT/spec-fields.txt")"; fi
 si POST /_seed '{"api":"neutron","type":"networks","id":"net-1","tags":["team=blue"]}' >/dev/null
 if tagcr bad-type net-1 'x=y' | sed 's/resource_type: networks/resource_type: volumes/' | k apply -f - >"$OUT/1b.log" 2>&1; then
