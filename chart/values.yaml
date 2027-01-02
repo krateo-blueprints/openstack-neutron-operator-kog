@@ -110,6 +110,16 @@ authBridge:
   # Seconds before the proxy retries credentials Keystone rejected. Until the Secret changes or this
   # passes, requests get 503 without reaching Keystone, so a stale password cannot lock the account.
   credentialRetrySeconds: 300
+  # The caller's token: every request to the bridge except the readiness probe must carry it, anything else gets 401. Point the
+  # tokenRef of every Configuration at this Secret, key `token`.
+  callerToken:
+    # Only an explicit `false` switches it off.
+    required: true
+    # A Secret in this release's namespace; each key is one accepted token of at least 32 characters. Re-read while running.
+    # Empty: <name of the credentials Secret>-caller-token.
+    secretName: ""
+    # Make the Secret with a random value when it isn't there. An existing one is never read or changed.
+    create: true
   osCloud: openstack
   serviceType: network
   # REQUIRED, no default: which Keystone catalog endpoint the proxy uses -- public | internal | admin.

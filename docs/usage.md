@@ -51,7 +51,8 @@ helm upgrade --install neutron-kog \
   oci://ghcr.io/krateo-blueprints/charts/openstack-neutron-operator-kog \
   -n krateo-system --create-namespace \
   --set authBridge.osInterface=internal \
-  --set authBridge.upstreamEndpoint=http://neutron-server.openstack.svc.cluster.local:9696
+  --set authBridge.upstreamEndpoint=http://neutron-server.openstack.svc.cluster.local:9696 \
+  --set authBridge.callerToken.secretName=neutron-token
 ```
 
 Leave `authBridge.upstreamEndpoint` empty to let the proxy auto-discover the `network` endpoint from
@@ -78,19 +79,15 @@ kubectl apply -f examples/composition.yaml
 ```
 
 The Composition CR's Kind is `OpenstackNeutronOperatorKog` (PascalCase of the CompositionDefinition
-name) and its apiVersion is `composition.krateo.io/v0-6-6` (derived from chart version `0.6.6`; it changes
+name) and its apiVersion is `composition.krateo.io/v0-7-0` (derived from chart version `0.7.0`; it changes
 with every release). See
 [examples.md](examples.md) and [api.md](api.md).
 
 ## 3. Create Neutron resources
 
-Each Kind needs a `<Kind>Configuration` CR that references a token Secret. The auth-bridge injects the
-real `X-Auth-Token`, so the token value here is a placeholder — any non-empty Secret value works:
-
-```bash
-kubectl -n krateo-system create secret generic neutron-token \
-  --from-literal=token=proxy-injects-real-token
-```
+Each Kind needs a `<Kind>Configuration` CR that references a token Secret. It is the caller's token of
+the auth-bridge, not a Keystone token. The chart makes that Secret when it is installed with
+`authBridge.callerToken.secretName: neutron-token`; see [configuration.md](configuration.md).
 
 Apply the bundled samples ([`chart/samples/network-resources.yaml`](../chart/samples/network-resources.yaml)):
 

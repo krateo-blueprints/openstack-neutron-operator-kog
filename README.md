@@ -91,8 +91,13 @@ helm upgrade --install neutron-kog \
   oci://ghcr.io/krateo-blueprints/charts/openstack-neutron-operator-kog \
   -n krateo-system --create-namespace \
   --set authBridge.osInterface=internal \
-  --set authBridge.upstreamEndpoint=http://neutron-server.openstack.svc.cluster.local:9696
+  --set authBridge.upstreamEndpoint=http://neutron-server.openstack.svc.cluster.local:9696 \
+  --set authBridge.callerToken.secretName=neutron-token
 ```
+
+The auth-bridge can require the caller's token, and does by default. The chart makes it in the Secret named above; name that
+Secret in the `tokenRef` of every `Neutron*Configuration`. Before you update from 0.6.6 or older, read "Upgrading from a release
+without the caller's token" in [docs/configuration.md](docs/configuration.md).
 
 > [!IMPORTANT]
 > **Install once per cluster, by one route: the chart or the Composition, not
@@ -113,7 +118,7 @@ All configuration is [`chart/values.yaml`](chart/values.yaml), typed by
 - `restdefinitions.<resource>.enabled` — toggle each of the eight resources (network, subnet, router,
   router_interface, port, security_group, security_group_rule, floatingip).
 - `authBridge.*` — the Keystone-auth proxy: `cloudsSecret`, `osCloud`, `serviceType`, `osInterface`,
-  `upstreamEndpoint` (empty = auto-discover), `image`, `service`, `resources`.
+  `upstreamEndpoint` (empty = auto-discover), `callerToken`, `image`, `service`, `resources`.
 
 Full reference: [docs/configuration.md](docs/configuration.md).
 

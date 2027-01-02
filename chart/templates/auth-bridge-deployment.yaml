@@ -14,7 +14,7 @@ spec:
   template:
     metadata:
       annotations:
-        # The program is read once, at start: a chart that brings a new one must replace the pod.
+        # The proxy script is a ConfigMap: roll the pod when it changes, or an upgrade keeps running the old script.
         checksum/script: {{ .Files.Get "scripts/openstack-auth-proxy.py" | sha256sum }}
         {{- with .Values.authBridge.podAnnotations }}
         {{- toYaml . | nindent 8 }}
@@ -42,6 +42,10 @@ spec:
             - { name: OS_INTERFACE, value: {{ required "authBridge.osInterface is required and has no default: set it to public, internal or admin (internal only where the OpenStack internal endpoints are reachable)" .Values.authBridge.osInterface | quote }} }
             - { name: UPSTREAM_ENDPOINT, value: {{ .Values.authBridge.upstreamEndpoint | quote }} }
             - { name: CREDENTIAL_RETRY_SECONDS, value: {{ .Values.authBridge.credentialRetrySeconds | default 300 | quote }} }
+            - name: CALLER_TOKEN_REQUIRED
+              value: {{ if include "openstack-neutron-operator-kog.callerTokenRequired" . }}"true"{{ else }}"false"{{ end }}
+            - name: CALLER_TOKEN_DIR
+              value: /etc/caller-token
             - { name: LISTEN_PORT, value: "8080" }
           ports:
             - name: api
@@ -63,6 +67,11 @@ spec:
             {{- else }}
             - { name: clouds, mountPath: /etc/openstack, readOnly: true }
             {{- end }}
+            {{- if include "openstack-neutron-operator-kog.callerTokenRequired" . }}
+            - name: caller-token
+              mountPath: /etc/caller-token
+              readOnly: true
+            {{- end }}
       volumes:
         - name: script
           configMap:
@@ -77,6 +86,13 @@ spec:
         - name: clouds
           secret:
             secretName: {{ .Values.authBridge.cloudsSecret }}
+        {{- end }}
+        {{- if include "openstack-neutron-operator-kog.callerTokenRequired" . }}
+        # optional: without the Secret the bridge starts and refuses every caller
+        - name: caller-token
+          secret:
+            secretName: {{ include "openstack-neutron-operator-kog.callerTokenSecret" . }}
+            optional: true
         {{- end }}
       {{- with .Values.authBridge.nodeSelector }}
       nodeSelector:

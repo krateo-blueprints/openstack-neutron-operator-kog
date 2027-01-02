@@ -33,14 +33,16 @@ kubectl -n krateo-system create secret generic neutron-clouds --from-file=clouds
 ```bash
 helm upgrade --install neutron-kog ./chart -n krateo-system \
   --set authBridge.osInterface=internal \
-  --set authBridge.upstreamEndpoint=http://neutron-server.openstack.svc.cluster.local:9696
+  --set authBridge.upstreamEndpoint=http://neutron-server.openstack.svc.cluster.local:9696 \
+  --set authBridge.callerToken.secretName=neutron-token
 kubectl -n krateo-system wait restdefinition/neutron-kog-network --for=condition=Ready --timeout=300s
 ```
 
 ## 3. Create a network, a subnet, and a security group
 
+The Configurations name the caller's token, which the bridge requires. The install above made its Secret, `neutron-token`.
+
 ```bash
-kubectl -n krateo-system create secret generic neutron-token --from-literal=token=managed-by-proxy
 cat <<'EOF' | kubectl apply -f -
 apiVersion: network.openstack.krateo.io/v1alpha1
 kind: NeutronNetworkConfiguration

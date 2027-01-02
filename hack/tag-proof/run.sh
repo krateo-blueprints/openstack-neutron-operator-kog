@@ -152,12 +152,15 @@ wait_until() { local t=$1 d=$2; shift 2; local i=0
 offs() { awk -v keep="$2" '/^restdefinitions:/{r=1;next} r&&/^[^ #]/{exit} r&&/^  [a-z_]+:[ ]*$/{b=$1; sub(":","",b); if (b!=keep) printf "--set restdefinitions.%s.enabled=false ", b}' "$1"; }
 [ -n "$(offs "$CHART_NEUTRON/values.yaml" tag)" ] && [ -n "$(offs "$CHART_CINDER/values.yaml" volume_metadata_item)" ] \
   || void "could not read the restdefinitions blocks of the two charts"
+# The caller's token of both bridges: random, made for this run and removed with it. A chart without the value takes no flag.
+k create secret generic tag-proof-token --from-literal=token="$(openssl rand -hex 32)" --dry-run=client -o yaml | k apply -f - >/dev/null
+caller() { grep -q '^  callerToken:' "$1/values.yaml" && echo "--set authBridge.callerToken.secretName=tag-proof-token --set authBridge.callerToken.create=false"; }
 # shellcheck disable=SC2046
-helm -n "$NS" upgrade --install "$RN" "$CHART_NEUTRON" $(offs "$CHART_NEUTRON/values.yaml" tag) \
+helm -n "$NS" upgrade --install "$RN" "$CHART_NEUTRON" $(offs "$CHART_NEUTRON/values.yaml" tag) $(caller "$CHART_NEUTRON") \
   --set tagUniquenessPolicy.enabled=false --set authBridge.cloudsSecret="$SECRET" --set authBridge.osCloud=openstack \
   --set authBridge.osInterface="$OS_INTERFACE" --wait --timeout 10m >"$OUT/helm-neutron.log" 2>&1 || void "neutron chart install failed ($(tail -c 400 "$OUT/helm-neutron.log"))"
 # shellcheck disable=SC2046
-helm -n "$NS" upgrade --install "$RC" "$CHART_CINDER" $(offs "$CHART_CINDER/values.yaml" volume_metadata_item) \
+helm -n "$NS" upgrade --install "$RC" "$CHART_CINDER" $(offs "$CHART_CINDER/values.yaml" volume_metadata_item) $(caller "$CHART_CINDER") \
   --set authBridge.cloudsSecret="$SECRET" --set authBridge.osCloud=openstack \
   --set authBridge.osInterface="$OS_INTERFACE" --wait --timeout 10m >"$OUT/helm-cinder.log" 2>&1 || void "cinder chart install failed ($(tail -c 400 "$OUT/helm-cinder.log"))"
 # The Configuration CRDs are generated separately and can be served later than the kinds' (stand-in run
@@ -168,7 +171,6 @@ for crd in neutrontags.$NGROUP volumemetadataitems.$CGROUP neutrontagconfigurati
 done
 served() { kubectl get crd "$1" -o json | python3 -c 'import json,sys; print([v["name"] for v in json.load(sys.stdin)["spec"]["versions"] if v.get("served")][0])'; }
 NVER=$(served neutrontags.$NGROUP); CVER=$(served volumemetadataitems.$CGROUP)
-k create secret generic tag-proof-token --from-literal=token=auth-bridge-injects-the-real-one --dry-run=client -o yaml | k apply -f - >/dev/null
 cfgs() { cat <<EOF
 apiVersion: $NGROUP/v1alpha1
 kind: NeutronTagConfiguration

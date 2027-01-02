@@ -6,9 +6,9 @@
 # change them by deleting and recreating the CR. physical_network must name a bridge mapping that
 # exists on the cloud's network nodes (for example "physnet1").
 #
-# Per-Kind <Kind>Configurations carry the bearer token the auth-bridge replaces, as in
+# Per-Kind <Kind>Configurations carry the caller's token of the auth-bridge, as in
 # network-resources.yaml. This file brings the two it needs, so it can be applied on its own:
-#   kubectl create secret generic neutron-token --from-literal=token=proxy-injects-real-token -n krateo-system
+# The chart makes the Secret when it is installed with authBridge.callerToken.secretName=neutron-token
 ---
 apiVersion: network.openstack.krateo.io/v1alpha1
 kind: NeutronNetworkConfiguration

@@ -211,3 +211,11 @@ jobs:
           set -euo pipefail
           python3 -m pip install --quiet "openstacksdk==4.10.0"
           python3 hack/test-auth-bridge.py
+
+      # Gating. The bridge requires the caller's token unless an explicit `false` switches it off; the Job that makes the Secret
+      # may only create, and no value is in the render. Plants its own faults.
+      - name: The caller's token is required by default (hack/validate-caller-token.py)
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet "pyyaml==6.0.2"
+          python3 hack/validate-caller-token.py chart

@@ -43,7 +43,7 @@ kubectl apply -f composition.yaml
 
 This example pins the Neutron endpoint (`authBridge.upstreamEndpoint`), enables the `network` and
 `subnet` RestDefinitions, and disables `floatingip` to show how to toggle resources. The generated
-Composition CR is `composition.krateo.io/v0-6-6` (for chart `0.6.6`), Kind `OpenstackNeutronOperatorKog` — see
+Composition CR is `composition.krateo.io/v0-7-0` (for chart `0.7.0`), Kind `OpenstackNeutronOperatorKog` — see
 [../../docs/api.md](../../docs/api.md) for how that Kind/apiVersion is derived.
 
 Wait for a RestDefinition to become Ready:
@@ -55,11 +55,10 @@ kubectl -n krateo-system wait restdefinition/openstack-neutron-operator-kog-netw
 
 ## 2. Create Neutron resources
 
-The auth-bridge injects the real token, so the referenced token Secret value is a placeholder:
+The Configurations name the caller's token, which the bridge requires. The composition above makes its Secret,
+`neutron-token`:
 
 ```bash
-kubectl -n krateo-system create secret generic neutron-token \
-  --from-literal=token=proxy-injects-real-token
 kubectl -n krateo-system apply -f network-resources.yaml
 ```
 

@@ -48,11 +48,11 @@ stamps it from the git tag and ships the stamped file inside the chart package; 
 Applying the CompositionDefinition makes Krateo generate a Composition CRD via `crdgen`:
 
 - **group** = `composition.krateo.io`
-- **version** = chart version `0.6.6` → `v0-6-6`
+- **version** = chart version `0.7.0` → `v0-7-0`
 - **Kind** = PascalCase of the definition name (hyphens removed):
   `openstack-neutron-operator-kog` → `OpenstackNeutronOperatorKog`
 
-So the Composition CR is `composition.krateo.io/v0-6-6`, Kind `OpenstackNeutronOperatorKog`. Its
+So the Composition CR is `composition.krateo.io/v0-7-0`, Kind `OpenstackNeutronOperatorKog`. Its
 `spec` mirrors the chart values (see [configuration.md](configuration.md)); see
 [`examples/neutron-operator/composition.yaml`](../examples/neutron-operator/composition.yaml) for a complete instance. Creating this CR
 installs the operator layer (auth-bridge + RestDefinitions); it does not create any Neutron object.
@@ -424,7 +424,7 @@ spec:
         key: token
 ```
 
-The bearer token is a placeholder — the auth-bridge injects the real `X-Auth-Token`. Create one
+The bearer token is the caller's token of the auth-bridge, not a Keystone token ([configuration.md](configuration.md)). Create one
 Configuration per Kind you use and reference it from the CR's `spec.configurationRef`.
 
 ### Immutability
