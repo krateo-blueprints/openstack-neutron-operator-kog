@@ -16,6 +16,7 @@ components:
       type: http
       scheme: bearer
   schemas:
+    # CREATE body. network_id is create-only (see PortUpdateSpec).
     PortSpec:
       type: object
       required:
@@ -25,6 +26,7 @@ components:
           type: string
         network_id:
           type: string
+          description: "The network the port is on. Create-only."
         admin_state_up:
           type: boolean
         mac_address:
@@ -43,6 +45,32 @@ components:
           type: string
         device_owner:
           type: string
+    # UPDATE body: every attribute of PortSpec that Neutron lets a PUT carry. network_id is absent on purpose:
+    # Neutron answers 400 "Cannot update read-only attribute" to a PUT that names it, even unchanged (allow_put False
+    # in neutron-lib stable/2026.1 neutron_lib/api/definitions/port.py), and compareScope: updatable (rd-port.yaml) then does
+    # not compare it as drift.
+    PortUpdateSpec:
+      type: object
+      properties:
+        name:
+          type: string
+        admin_state_up:
+          type: boolean
+        mac_address:
+          type: string
+        fixed_ips:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        security_groups:
+          type: array
+          items:
+            type: string
+        device_id:
+          type: string
+        device_owner:
+          type: string
     PortCreateRequest:
       type: object
       required:
@@ -50,6 +78,13 @@ components:
       properties:
         port:
           $ref: '#/components/schemas/PortSpec'
+    PortUpdateRequest:
+      type: object
+      required:
+        - port
+      properties:
+        port:
+          $ref: '#/components/schemas/PortUpdateSpec'
     PortSummary:
       type: object
       properties:
@@ -83,6 +118,8 @@ paths:
       tags: [v2.0/ports]
       security:
         - bearer: []
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       requestBody:
         required: true
         content:
@@ -122,12 +159,14 @@ paths:
       tags: [v2.0/ports]
       security:
         - bearer: []
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PortCreateRequest'
+              $ref: '#/components/schemas/PortUpdateRequest'
       responses:
         '200':
           description: OK
@@ -141,6 +180,8 @@ paths:
       tags: [v2.0/ports]
       security:
         - bearer: []
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       responses:
         '204':
           description: Deleted

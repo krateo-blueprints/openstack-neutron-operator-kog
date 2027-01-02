@@ -97,7 +97,9 @@ jobs:
 
       # A create-only field (in the create body, absent from the update body) read as drift forever under the default
       # compareScope. Refuses a RestDefinition that has one without `compareScope: updatable`; self-tests first.
-      - name: create-only fields are not compared as drift
+      # Also refuses an update body with an attribute Neutron never takes in a PUT (it answers 400 to the whole call),
+      # and a create-only field whose edit no policy refuses.
+      - name: create-only fields are not sent, not compared as drift, and an edit to one is refused
         run: python3 hack/validate-create-only-fields.py chart
 
       # The tag-set kinds detect drift through three declarations that no render or install notices losing

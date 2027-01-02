@@ -1,0 +1,82 @@
+{{- /*
+  An edit Neutron cannot apply is refused, not accepted and lost.
+
+  Neutron fixes some attributes when it creates a resource and answers 400 "Cannot update read-only attribute" to a
+  PUT that names one. The update bodies leave them out (chart/assets), so the other fields of the same object can
+  change; but an edit to one of these fields would then be accepted here and never reach OpenStack. This policy
+  refuses it and names the field.
+
+  Only once the resource exists: the comparison starts when status.<envelope>.id is set. Before that, a create that
+  Neutron refused (an address range that overlaps, say) must stay correctable.
+
+  A policy and not a rule in the generated CRD, because a rule in the OpenAPI document sees only the spec, never the
+  status, and cannot read a field name with a colon (provider:network_type).
+
+  The lists below are exactly the fields each create body has and its update body lacks:
+  hack/validate-create-only-fields.py refuses a difference. Plurals: the lowercased kind plus "s", as the generated
+  CRD has it. Needs ValidatingAdmissionPolicy (GA in Kubernetes 1.30); createOnlyPolicy.enabled=false turns it off.
+*/}}
+{{- if .Values.createOnlyPolicy.enabled }}
+{{- $fields := dict
+      "network" (list "provider:network_type" "provider:physical_network" "provider:segmentation_id")
+      "subnet" (list "network_id" "cidr" "ip_version")
+      "port" (list "network_id")
+      "floatingip" (list "floating_network_id") }}
+{{- range $slug := list "network" "subnet" "port" "floatingip" }}
+{{- $block := index $.Values.restdefinitions $slug }}
+{{- if $block.enabled }}
+{{- $kind := $block.resourceKind }}
+{{- $lower := lower $kind }}
+{{- $plural := ternary $lower (printf "%ss" $lower) (hasSuffix "s" $lower) }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $.Release.Name }}-{{ $slug }}-create-only
+  labels:
+    {{- include "openstack-neutron-operator-kog.labels" $ | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - {{ $block.resourceGroup | quote }}
+        apiVersions:
+          - "*"
+        operations:
+          - UPDATE
+        resources:
+          - {{ $plural | quote }}
+  matchConditions:
+    - name: the-resource-exists
+      expression: "has(oldObject.status) && has(oldObject.status.{{ $slug }}) && has(oldObject.status.{{ $slug }}.id) && oldObject.status.{{ $slug }}.id != ''"
+  variables:
+    - name: before
+      expression: "dyn(oldObject.spec.{{ $slug }})"
+    - name: after
+      expression: "dyn(object.spec.{{ $slug }})"
+  validations:
+    {{- range $field := index $fields $slug }}
+    - expression: >-
+        ('{{ $field }}' in variables.before) == ('{{ $field }}' in variables.after)
+        && (!('{{ $field }}' in variables.before) || variables.before['{{ $field }}'] == variables.after['{{ $field }}'])
+      messageExpression: >-
+        "spec.{{ $slug }}.{{ $field }} can't be changed: OpenStack fixes it when it creates the resource. It is "
+        + ('{{ $field }}' in variables.before ? "'" + string(variables.before['{{ $field }}']) + "'" : "not set")
+        + "; put that back, or delete this object and create a new one."
+      reason: Invalid
+    {{- end }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $.Release.Name }}-{{ $slug }}-create-only
+  labels:
+    {{- include "openstack-neutron-operator-kog.labels" $ | nindent 4 }}
+spec:
+  policyName: {{ $.Release.Name }}-{{ $slug }}-create-only
+  validationActions:
+    - Deny
+{{- end }}
+{{- end }}
+{{- end }}

@@ -11,6 +11,27 @@ timestamp: 2026-11-18T00:00:00Z
 
 Curated history of notable changes and decisions. Newest first.
 
+## 0.6.5 — a subnet, a port and a floating IP can be changed; a request identifier
+
+- **Why:** the update of these three kinds reused the create body, so every PUT carried `cidr`, `network_id` and
+  `ip_version` (or `network_id`, or `floating_network_id`). Neutron refuses such a PUT as a whole (400 "Cannot update
+  read-only attribute ip_version"), so no edit arrived, for instance of a subnet's DNS servers, and the controller
+  repeated the call every few minutes. oasgen-provider's cut of the update body (1.1.0) could not help: this chart's
+  own document declared the fields for the update.
+- **What:** each of them has an update body of its own, with only what Neutron lets a PUT carry, and
+  `compareScope: updatable`, as `NeutronNetwork` had already. An object that was stuck converges after the upgrade
+  without being touched.
+- **New:** an edit to a create-only field is refused with a message once the resource exists, for these kinds and for
+  a network's `provider:*` attributes (`createOnlyPolicy`, on by default). Before, such an edit was either repeated for
+  ever or lost. An installation on Kubernetes < 1.30, which already sets `tagUniquenessPolicy.enabled: false`, must
+  set `createOnlyPolicy.enabled: false` too.
+- **Gate:** `hack/validate-create-only-fields.py` now refuses an update body that declares an attribute Neutron marks
+  read-only, and a policy that does not guard exactly the create-only fields.
+- **New:** a floating IP can be released from its port: `port_id` accepts `null`.
+- **New:** every kind has the optional field `spec.X-Openstack-Request-Id`, sent with the calls that create, change
+  and delete the resource, which OpenStack records as the global request id (see
+  [api.md](api.md#request-identifier)).
+
 ## 0.6.4 — the ConfigMap of `NeutronTag` survives going back a version
 
 - **Why:** going back to a chart before 0.6.0 while `NeutronTag` objects exist left them in deletion for good

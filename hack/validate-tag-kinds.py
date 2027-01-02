@@ -118,6 +118,20 @@ def check(rd, doc):
     return out
 
 
+def owner_policy(docs, group, plural):
+    """The ValidatingAdmissionPolicy that matches this tag kind, or None. The chart renders other policies too."""
+    found = None
+    for d in docs:
+        if d.get("kind") != "ValidatingAdmissionPolicy":
+            continue
+        rules = d["spec"].get("matchConstraints", {}).get("resourceRules", [])
+        # A policy that names a plural/group the CRD does not have is ADMITTED and matches nothing, so the
+        # guard would be absent without an error. Match on the exact plural, not on "something like it".
+        if any(r.get("apiGroups") == [group] and r.get("resources") == [plural] for r in rules):
+            found = d
+    return found
+
+
 def check_policy(rd, docs):
     """Violations of the one-owner policy for one tag kind."""
     kind = rd["spec"]["resource"]["kind"]
@@ -134,15 +148,7 @@ def check_policy(rd, docs):
         return ["kind %s does not end in 's', so its CRD plural cannot be derived offline; run "
                 "tests/oasgen-generator/neutron_tags_crd_names_test.go and extend this rule" % kind]
     plural = lower
-    pol = None
-    for d in docs:
-        if d.get("kind") != "ValidatingAdmissionPolicy":
-            continue
-        rules = d["spec"].get("matchConstraints", {}).get("resourceRules", [])
-        # A policy that names a plural/group the CRD does not have is ADMITTED and matches nothing, so the
-        # guard would be absent without an error. Match on the exact plural, not on "something like it".
-        if any(r.get("apiGroups") == [group] and r.get("resources") == [plural] for r in rules):
-            pol = d
+    pol = owner_policy(docs, group, plural)
     if pol is None:
         return ["no ValidatingAdmissionPolicy has apiGroups [%s] and resources [%s], the generated CRD's group and "
                 "plural (one tag set needs one owner)" % (group, plural)]
@@ -237,7 +243,8 @@ def selftest(rd, doc):
                 problems.append("the policy check accepted %s" % label)
 
         def vap(ds):
-            return [d for d in ds if d.get("kind") == "ValidatingAdmissionPolicy"]
+            # Only this tag kind's own policy: a mutation of another one proves nothing about check_policy.
+            return [owner_policy(ds, rd["spec"]["resourceGroup"], rd["spec"]["resource"]["kind"].lower())]
 
         pmut("no policy", lambda ds: [ds.remove(d) for d in vap(ds)])
         pmut("no name rule", lambda ds: [d["spec"]["validations"].pop(0) for d in vap(ds)])

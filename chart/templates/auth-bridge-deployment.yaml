@@ -13,10 +13,12 @@ spec:
       app.kubernetes.io/component: auth-bridge
   template:
     metadata:
-      {{- with .Values.authBridge.podAnnotations }}
       annotations:
+        # The program is read once, at start: a chart that brings a new one must replace the pod.
+        checksum/script: {{ .Files.Get "scripts/openstack-auth-proxy.py" | sha256sum }}
+        {{- with .Values.authBridge.podAnnotations }}
         {{- toYaml . | nindent 8 }}
-      {{- end }}
+        {{- end }}
       labels:
         {{- include "openstack-neutron-operator-kog.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: auth-bridge

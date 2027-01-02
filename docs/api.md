@@ -83,6 +83,18 @@ rejects with "no matches for kind".
 | `NeutronSubnetTags` | `/v2.0/subnets/{subnet_id}/tags` | create / get / update / delete | none — flat `spec.subnet_id` + `spec.tags` |
 | `NeutronRouterTags` | `/v2.0/routers/{router_id}/tags` | create / get / update / delete | none — flat `spec.router_id` + `spec.tags` |
 
+### Request identifier
+
+Every kind has one optional field outside the envelope, `spec.X-Openstack-Request-Id`: `req-` followed by a UUID.
+It is sent as the header of the same name with the calls that create, change and delete the resource, and OpenStack
+records it as the global request id next to its own, so those calls can be found in its logs. The periodic reads do
+not carry it. Anyone who may write the object can put any identifier in it: it is a label for finding records, not a
+proof of who asked.
+
+Set it when the object is created. Adding or changing it later is not applied, and an object whose update compares
+only the fields that can be changed (`compareScope: updatable`) then reports `Ready=False` until the change is taken
+back.
+
 ### Envelope-shaped spec and status
 
 Neutron wraps payloads in a single-key envelope, and the CR mirrors that. For `NeutronNetwork`:
@@ -137,19 +149,45 @@ does not offer it as an updatable field. Accordingly the update body schema (`Ne
 three out, and the RestDefinition declares `compareScope: updatable`, so they are not compared as drift. The
 consequences:
 
-- Editing one of the three on an existing CR does **not** by itself trigger a reconcile of that field. The
-  CR keeps describing the network as it was created, so delete and recreate the CR to change them.
-- rest-dynamic-controller builds the update body from the CR spec filtered by the update schema's TOP-LEVEL
-  keys only (oasgen-provider 0.80.0, `builder.go:727-731`), so `spec.network` goes out whole on every update
-  and the three attributes ride along. Neutron ignores an unchanged `provider:network_type` and
-  `provider:physical_network`, but runs a segment update for any `provider:segmentation_id`, and rejects it on
-  a VLAN network (id already allocated) and on vxlan, gre and geneve ("Only VLAN type networks can be
-  updated"). **A VLAN or tunnel external network with `provider:segmentation_id` must not be edited after
-  creation until rest-dynamic-controller builds the update body from the update schema; every edit would
-  return 400.** A flat external network has no segmentation id and is unaffected. Read from source, not
-  measured against a live Neutron.
-- `hack/validate-create-only-fields.py` refuses any RestDefinition whose create body has fields the update
-  body lacks unless it declares `compareScope: updatable`.
+- Editing one of the three on a CR whose network exists is refused; see
+  [Create-only fields](#create-only-fields).
+- Editing any other field sends a PUT without them: since oasgen-provider 1.1.0 the update body is cut down to
+  what the update schema declares, nested fields included. Before that they rode along, and Neutron refused the
+  PUT of a network with a `provider:segmentation_id`.
+
+### Create-only fields
+
+Neutron fixes some attributes when it creates a resource. A PUT that names one is refused as a whole, even with the
+value it already has: 400 "Cannot update read-only attribute" (`allow_put: False` in neutron-lib
+`neutron_lib/api/definitions/`, read at `stable/2026.1`).
+
+| Kind | Create-only | Can be changed |
+|---|---|---|
+| `NeutronNetwork` | `provider:network_type`, `provider:physical_network`, `provider:segmentation_id` | `name`, `description`, `admin_state_up`, `shared`, `router:external`, `port_security_enabled` |
+| `NeutronSubnet` | `network_id`, `cidr`, `ip_version` | `name`, `dns_nameservers`, `gateway_ip`, `allocation_pools`, `enable_dhcp` |
+| `NeutronPort` | `network_id` | `name`, `admin_state_up`, `fixed_ips`, `security_groups`, `device_id`, `device_owner`; `mac_address` by default only for an admin or the network owner's manager role |
+| `NeutronFloatingIP` | `floating_network_id` | `port_id`, `fixed_ip_address`, `description` |
+| `NeutronRouter` | none | `name`, `description`, `admin_state_up`, `external_gateway_info` |
+| `NeutronSecurityGroup` | none | `name`, `description` |
+| `NeutronSecurityGroupRule`, `NeutronRouterInterface` | all | nothing: there is no update |
+
+- The update sends only the fields that can be changed, and only those are compared as drift
+  (`compareScope: updatable`).
+- An edit to a create-only field is refused by the API server with a message that names the field and its present
+  value, once the resource exists (`status.<envelope>.id` is set). Before that it is accepted, so that a create
+  Neutron refused can be corrected. This needs Kubernetes >= 1.30; with `createOnlyPolicy.enabled: false` such an
+  edit is accepted and changes nothing in OpenStack.
+- `NeutronSecurityGroupRule` and `NeutronRouterInterface` have no such policy. An edit to one is accepted and nothing is
+  sent; the object stays `Ready`, and for a rule its `Ready` condition then has the reason `UpdateNotDeclared`.
+- **To take a value away, set it to empty.** A field removed from the spec is not sent, and Neutron keeps what it
+  has: to remove a subnet's DNS servers write `dns_nameservers: []`.
+  To release a floating IP from its port set `port_id` to `null` on the existing object, for instance with
+  `kubectl patch --type=json -p '[{"op":"replace","path":"/spec/floatingip/port_id","value":null}]'`. A merge patch
+  with `null` only removes the field.
+- After an update the condition `UpdateBodyComplete` is `False` and names the create-only fields that were left out.
+  That is expected and does not affect `Ready`.
+- `hack/validate-create-only-fields.py` refuses a chart in which an update body declares a read-only attribute, a
+  create-only field is compared as drift, or the policy does not guard exactly the create-only fields.
 
 The `RestDefinition` declares the identifiers and the extra status fields exposed. For `NeutronNetwork`
 ([`chart/templates/rd-network.yaml`](../chart/templates/rd-network.yaml)):

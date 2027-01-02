@@ -106,12 +106,16 @@ paths:
     put:
       operationId: addTag
       summary: Add a tag on the resource
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       responses:
         '201':
           description: The tag is set
     delete:
       operationId: removeTag
       summary: Remove a tag from the resource
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       responses:
         '204':
           description: The tag is removed

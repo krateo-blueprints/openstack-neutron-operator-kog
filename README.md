@@ -63,15 +63,17 @@ that authenticates with a `clouds.yaml`, discovers the `network` endpoint, and i
 
 ## Install
 
-Requires **oasgen-provider >= 0.62.0**: `NeutronRouterInterface` uses `itemsPath`, a findby
+Requires **oasgen-provider >= 1.1.0**: `NeutronRouterInterface` uses `itemsPath`, a findby
 `responseTransform`, response `fieldMapping` and `identifiersMatchPolicy` ([docs/api.md](docs/api.md)), and
 the tag kinds rely on a `uniqueItems: true` array being compared as a set (0.62.0, #617), so that the order
-Neutron returns tags in is not drift.
+Neutron returns tags in is not drift. From 1.1.0 (#960) an update sends only what
+its request declares; before, a change of a subnet, port or floating IP also carried fields that Neutron refuses to change.
 CI reads this minimum (`hack/validate-findby-identifiers.py`), so keep it the one place the version
 is stated.
 
-The tag kinds' one-owner guard is a `ValidatingAdmissionPolicy`, so the cluster must be **Kubernetes >= 1.30**
-(GA there); on an older one install with `--set tagUniquenessPolicy.enabled=false`.
+The tag kinds' one-owner guard and the refusal of an edit to a create-only field are `ValidatingAdmissionPolicy`
+objects, so the cluster must be **Kubernetes >= 1.30** (GA there); on an older one install with
+`--set tagUniquenessPolicy.enabled=false --set createOnlyPolicy.enabled=false`.
 
 Prerequisite — the Krateo KOG provider in the cluster:
 

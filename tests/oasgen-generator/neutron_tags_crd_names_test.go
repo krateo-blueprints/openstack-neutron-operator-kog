@@ -84,7 +84,9 @@ func TestNeutronTagsPolicyMatchesGeneratedCRD(t *testing.T) {
 	policies := map[string]map[string]interface{}{} // by the resource kind lower-cased, from the rule itself
 	var rules []map[string]interface{}
 	for _, d := range docs {
-		if d["kind"] == "ValidatingAdmissionPolicy" {
+		// The tag kinds' policies only: the chart renders create-only policies too.
+		name, _ := d["metadata"].(map[string]interface{})["name"].(string)
+		if d["kind"] == "ValidatingAdmissionPolicy" && strings.HasSuffix(name, "-tags-one-owner") {
 			rr := d["spec"].(map[string]interface{})["matchConstraints"].(map[string]interface{})["resourceRules"].([]interface{})
 			require.Len(t, rr, 1)
 			rules = append(rules, rr[0].(map[string]interface{}))

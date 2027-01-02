@@ -128,6 +128,8 @@ paths:
       summary: Add interface to router
       tags:
         - v2.0/routers
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       requestBody:
         required: true
         content:
@@ -154,6 +156,8 @@ paths:
       summary: Remove interface from router
       tags:
         - v2.0/routers
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       requestBody:
         required: true
         content:

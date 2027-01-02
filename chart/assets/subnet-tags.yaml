@@ -91,6 +91,8 @@ paths:
       operationId: replaceSubnetTags
       summary: Replace all tags of a subnet
       tags: [v2.0/subnets]
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       requestBody:
         required: true
         content:
@@ -108,6 +110,8 @@ paths:
       operationId: deleteSubnetTags
       summary: Remove all tags of a subnet
       tags: [v2.0/subnets]
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       responses:
         '204':
           description: Deleted

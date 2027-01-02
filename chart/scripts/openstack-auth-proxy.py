@@ -234,6 +234,10 @@ class Handler(BaseHTTPRequestHandler):
         headers = {"Accept": "application/json"}
         if MV_HEADER:
             headers[MV_HEADER] = self.headers.get(MV_HEADER, MV)
+        # The caller's global request id, which OpenStack records next to its own; absent on reads.
+        rid = self.headers.get("X-Openstack-Request-Id")
+        if rid:
+            headers["X-Openstack-Request-Id"] = rid
         ct = self.headers.get("Content-Type")
         if ct:
             headers["Content-Type"] = ct

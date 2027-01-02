@@ -16,6 +16,7 @@ components:
       type: http
       scheme: bearer
   schemas:
+    # CREATE body. floating_network_id is create-only (see FloatingIpUpdateSpec).
     FloatingIpSpec:
       type: object
       required:
@@ -23,9 +24,25 @@ components:
       properties:
         floating_network_id:
           type: string
-          description: "External network ID to allocate from."
+          description: "External network ID to allocate from. Create-only."
         port_id:
           type: string
+          nullable: true
+          description: "The port the address is attached to. null releases it."
+        fixed_ip_address:
+          type: string
+        description:
+          type: string
+    # UPDATE body: every attribute of FloatingIpSpec that Neutron lets a PUT carry. floating_network_id is absent on
+    # purpose: Neutron answers 400 "Cannot update read-only attribute" to a PUT that names it, even unchanged
+    # (allow_put False in neutron-lib stable/2026.1 neutron_lib/api/definitions/l3.py), and compareScope: updatable
+    # (rd-floatingip.yaml) then does not compare it as drift.
+    FloatingIpUpdateSpec:
+      type: object
+      properties:
+        port_id:
+          type: string
+          nullable: true
         fixed_ip_address:
           type: string
         description:
@@ -37,6 +54,13 @@ components:
       properties:
         floatingip:
           $ref: '#/components/schemas/FloatingIpSpec'
+    FloatingIpUpdateRequest:
+      type: object
+      required:
+        - floatingip
+      properties:
+        floatingip:
+          $ref: '#/components/schemas/FloatingIpUpdateSpec'
     FloatingIpSummary:
       type: object
       properties:
@@ -63,6 +87,8 @@ paths:
       tags: [v2.0/floatingips]
       security:
         - bearer: []
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       requestBody:
         required: true
         content:
@@ -102,12 +128,14 @@ paths:
       tags: [v2.0/floatingips]
       security:
         - bearer: []
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/FloatingIpCreateRequest'
+              $ref: '#/components/schemas/FloatingIpUpdateRequest'
       responses:
         '200':
           description: OK
@@ -121,6 +149,8 @@ paths:
       tags: [v2.0/floatingips]
       security:
         - bearer: []
+      parameters:
+        {{- include "openstack-neutron-operator-kog.requestIdParameter" . | nindent 8 }}
       responses:
         '204':
           description: Deleted
