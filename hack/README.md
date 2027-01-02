@@ -84,8 +84,11 @@ oasgen-provider checkout.
 ## Other gates
 
 - `validate-status-fields.py`: every identifier and additionalStatusField resolves in its observe response.
+- `validate-caller-token.py`: the caller's token is required unless an explicit `false` switches it off, its Secret is made without a value
+  in the render, by a Job that may only create. Plants its own faults.
 - `test-auth-bridge.py`: runs `chart/scripts/openstack-auth-proxy.py` in front of a fake Keystone, with
   clouds.yaml and with an openrc Secret directory. Readiness does not depend on Keystone, a rotated
   credential is picked up without a restart, and rejected credentials are retried once per
-  `CREDENTIAL_RETRY_SECONDS`, never on every request. Needs openstacksdk.
+  `CREDENTIAL_RETRY_SECONDS`, never on every request. Also the caller's token, and
+  paths and bodies no controller sends. Needs openstacksdk.
 - `release-preflight`: run by the org release-preflight workflow with the tag; `validate-example-versions.py` is what it checks.

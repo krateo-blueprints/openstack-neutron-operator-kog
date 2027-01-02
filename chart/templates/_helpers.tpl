@@ -73,7 +73,41 @@ http://{{ include "openstack-neutron-operator-kog.authBridgeName" . }}.{{ .Relea
   description: |
     Optional. The global request id OpenStack writes into its own log and audit records for the calls that create, change
     and delete this resource; the periodic reads do not carry it. It is a label for finding records, not a proof of who asked.
+    Set it when you create the object: adding or changing it later is not applied.
   schema:
     type: string
     pattern: '^req-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$'
+{{- end }}
+
+{{/*
+"true" unless authBridge.callerToken.required is exactly false. A missing or null value counts as required.
+*/}}
+{{- define "openstack-neutron-operator-kog.callerTokenRequired" -}}
+{{- $ct := .Values.authBridge.callerToken | default dict -}}
+{{- if ne (toString (get $ct "required")) "false" -}}true{{- end -}}
+{{- end }}
+
+{{/*
+"true" when the chart makes the caller token's Secret: the token is required and create is not exactly false.
+*/}}
+{{- define "openstack-neutron-operator-kog.callerTokenCreate" -}}
+{{- $ct := .Values.authBridge.callerToken | default dict -}}
+{{- if and (include "openstack-neutron-operator-kog.callerTokenRequired" .) (ne (toString (get $ct "create")) "false") -}}true{{- end -}}
+{{- end }}
+
+{{/*
+The Secret with the accepted caller tokens, in the release's namespace. Its default name follows the credentials Secret, which is
+known before an install or an upgrade, so the Secret can be there first.
+A name of more than 240 characters is cut and gets a hash of the whole, so that two long names stay two.
+*/}}
+{{- define "openstack-neutron-operator-kog.callerTokenSecret" -}}
+{{- $c := .Values.authBridge.openrcSecret | default .Values.authBridge.cloudsSecret -}}
+{{- get (.Values.authBridge.callerToken | default dict) "secretName" | default (printf "%s-caller-token" (ternary (printf "%s-%s" ($c | trunc 231 | trimAll "-.") ($c | sha256sum | trunc 8)) $c (gt (len $c) 240))) -}}
+{{- end }}
+
+{{/*
+The ServiceAccount, Role and RoleBinding that make this Secret, and the beginning of the Job's name.
+*/}}
+{{- define "openstack-neutron-operator-kog.callerTokenJobName" -}}
+{{- printf "%s-token" (include "openstack-neutron-operator-kog.authBridgeName" . | trunc 48 | trimSuffix "-") -}}
 {{- end }}

@@ -97,6 +97,9 @@ The stateless openstacksdk reverse proxy that fronts Neutron and injects a fresh
 | `authBridge.cloudsSecret` | string | `neutron-clouds` | Name of the Secret holding the admin `clouds.yaml` (mounted at `/etc/openstack/clouds.yaml`). Unused when `openrcSecret` is set. |
 | `authBridge.openrcSecret` | string | `""` | Name of a Secret of `OS_*` variables (an OpenStack-Helm "openrc" Secret such as `keystone-keystone-admin`) in the release namespace. When set it replaces `cloudsSecret`: the proxy mounts it at `/etc/openstack-openrc` and authenticates through openstacksdk's `envvars` cloud, so `osCloud` is not used. Either Secret is re-read while the proxy runs, so a rotated password needs no restart. |
 | `authBridge.credentialRetrySeconds` | integer | `300` | Seconds before the proxy retries credentials Keystone rejected. Until the Secret changes or this passes, requests get `503` without reaching Keystone, so a stale password cannot lock the account. |
+| `authBridge.callerToken.required` | boolean | `true` | The bridge can require the caller's token. Only an explicit `false` switches it off. See "The caller's token". |
+| `authBridge.callerToken.secretName` | string | `""` | Secret in the release namespace with the accepted tokens. Empty: `<name of the credentials Secret>-caller-token`. |
+| `authBridge.callerToken.create` | boolean | `true` | Make the Secret with a random value when it isn't there; an existing one is never read or changed. |
 | `authBridge.osCloud` | string | `openstack` | The cloud entry in `clouds.yaml` to authenticate as (`OS_CLOUD`). |
 | `authBridge.serviceType` | string | `network` | Keystone service type to discover (Neutron = `network`). |
 | `authBridge.osInterface` | string | **required, no default** | Endpoint interface to use from the catalog (`public` / `internal` / `admin`). `internal` only where the OpenStack internal endpoints are reachable; `public` from anywhere else. The render fails if it is unset. |
@@ -111,6 +114,57 @@ The stateless openstacksdk reverse proxy that fronts Neutron and injects a fresh
 | `authBridge.nodeSelector` | object | `{}` | Pod nodeSelector. |
 | `authBridge.tolerations` | array | `[]` | Pod tolerations. |
 | `authBridge.affinity` | object | `{}` | Pod affinity. |
+
+**The caller's token.** The bridge can require the caller's token, and does by default: it answers only requests that carry
+an accepted token as `Authorization: Bearer`; anything else gets 401 and does not reach OpenStack. Only the readiness probe
+is exempt. The generated controllers send the token of their Configuration's `tokenRef`, so point the `tokenRef` of every
+Configuration of this provider at the same Secret:
+
+```yaml
+spec:
+  authentication:
+    bearer:
+      tokenRef:
+        name: <credentials Secret>-caller-token
+        namespace: <release namespace>
+        key: token
+```
+
+`helm get notes` prints it with the real names. The credentials Secret is `openrcSecret` when set, else `cloudsSecret`. Providers in one
+namespace that use the same credentials Secret share one token. Set `authBridge.callerToken.secretName` for a name you choose.
+
+- **Who makes the Secret.** By default a Job of the chart, once, with a random value. A Secret that exists stays as it is
+  through every upgrade, also one you made yourself, and charts installed at the same moment with the same name share the one
+  that was made first. The value is in no rendered manifest, no values and no Helm record, and `helm template` prints the same
+  text every time. The Secret belongs to no release and stays after an uninstall, also
+  of the chart that made it, because other providers may use it; delete it when none does. With `authBridge.callerToken.create: false` you make it: a random value
+  of at least 32 characters under the key `token`.
+- **What that Job may do.** Its ServiceAccount has a Role with `create` on Secrets in the release's namespace: it can't read,
+  change or delete one, and has no right in another namespace. Mind this where several parties share the namespace. The Job runs
+  only during an install or an upgrade; the ServiceAccount and the Role stay until the chart is uninstalled. `create: false`
+  renders none of the three.
+- **No Secret, or no usable token in it:** the bridge runs and refuses every caller with 401. Its log says so: `caller tokens in
+  /etc/caller-token: 0 accepted: every caller is refused`. If the Job could not make the Secret, the Job is `Failed` and its log
+  names the answer of the API server. Tokens of fewer than 32 characters are not accepted; the log names the key, never the value.
+- **Changing the token without a gap.** Every key of the Secret is an accepted token, and the Secret is re-read while the
+  bridge runs. Add the new token under a second key, wait until the bridge has it, point `tokenRef` at that key, then remove
+  the old key. **A key you forget stays valid**: the old token works until its key is removed. The bridge follows a change of the
+  Secret within the kubelet's sync, about a minute and at most two and a half with the kubelet's defaults; its log then says how
+  many tokens are accepted.
+- **Who can call the bridge.** Whoever can read Secrets in the provider's namespace can call the bridge. Keep that right to those who
+  need it. When somebody who had it leaves, change the token and the password in the clouds Secret: the token alone isn't enough.
+- **Switching it off.** Only `authBridge.callerToken.required: false` does.
+
+**Upgrading from a release without the caller's token.** Without a gap, before the upgrade:
+
+1. Make the Secret `<credentials Secret>-caller-token` in the release's namespace, with a random value of at least 32 characters
+   under the key `token`.
+2. Point the `tokenRef` of every Configuration at it and wait until the resources are Ready.
+3. Upgrade. The new bridge starts with that Secret. With a name of your own, set `authBridge.callerToken.secretName` in the same upgrade.
+
+Or upgrade first and then point every `tokenRef` at the Secret the chart made. In between the bridge answers 401: resources
+are no longer Ready and their conditions name the 401, nothing in OpenStack changes, and they go on by themselves once the token is right.
+That goes for objects ordered meanwhile too: a 401 means that nothing was created, and the order is sent again.
 
 Default `authBridge.resources`:
 
