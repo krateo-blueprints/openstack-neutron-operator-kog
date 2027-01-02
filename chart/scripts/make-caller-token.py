@@ -49,12 +49,12 @@ def main():
         except OSError as exc:
             status = f"no answer ({exc})"
         if status == 201:
-            print(f"Secret {NAMESPACE}/{NAME} created", flush=True)
+            print("the callers' token Secret is created", flush=True)
             return 0
         if status == 409:
-            print(f"Secret {NAMESPACE}/{NAME} exists and stays as it is", flush=True)
+            print("the callers' token Secret exists and stays as it is", flush=True)
             return 0
-        print(f"attempt {attempt} of {ATTEMPTS}: Secret {NAMESPACE}/{NAME} not created: {status}", flush=True)
+        print(f"attempt {attempt} of {ATTEMPTS}: the callers' token Secret is not created: {status}", flush=True)
         if attempt < ATTEMPTS:
             time.sleep(WAIT_SECONDS)
     return 1
