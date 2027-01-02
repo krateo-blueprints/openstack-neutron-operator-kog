@@ -27,6 +27,7 @@ Curated history of notable changes and decisions. Newest first.
   set `createOnlyPolicy.enabled: false` too.
 - **Gate:** `hack/validate-create-only-fields.py` now refuses an update body that declares an attribute Neutron marks
   read-only, and a policy that does not guard exactly the create-only fields.
+- **New:** a floating IP can be released from its port: `port_id` accepts `null`.
 - **New:** every kind has the optional field `spec.X-Openstack-Request-Id`, sent with the calls that create, change
   and delete the resource, which OpenStack records as the global request id (see
   [api.md](api.md#request-identifier)).

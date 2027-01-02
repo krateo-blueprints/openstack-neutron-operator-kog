@@ -181,6 +181,9 @@ value it already has: 400 "Cannot update read-only attribute" (`allow_put: False
   sent; the object stays `Ready`, and for a rule its `Ready` condition then has the reason `UpdateNotDeclared`.
 - **To take a value away, set it to empty.** A field removed from the spec is not sent, and Neutron keeps what it
   has: to remove a subnet's DNS servers write `dns_nameservers: []`.
+  To release a floating IP from its port set `port_id` to `null` on the existing object, for instance with
+  `kubectl patch --type=json -p '[{"op":"replace","path":"/spec/floatingip/port_id","value":null}]'`. A merge patch
+  with `null` only removes the field.
 - After an update the condition `UpdateBodyComplete` is `False` and names the create-only fields that were left out.
   That is expected and does not affect `Ready`.
 - `hack/validate-create-only-fields.py` refuses a chart in which an update body declares a read-only attribute, a
